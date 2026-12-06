@@ -74,3 +74,28 @@ export function diff(base: Dataset, next: Dataset) {
     empty: !upserts.length && !deletes.length && !clock,
   };
 }
+
+/**
+ * Re-apply my unsaved stock changes on top of newer server data ("theirs").
+ * Only possible when nobody else touched the same batches and my change does
+ * not move the clock; otherwise returns null and the caller reports a conflict.
+ */
+export function rebase(base: Dataset, mine: Dataset, theirs: Dataset): Dataset | null {
+  const d = diff(base, mine);
+  if (d.empty) return theirs;
+  if (d.today !== null || d.usage.length || d.usageDeleteFrom) return null;
+  const was = new Map(base.batches.map((b) => [b.batchId, b]));
+  const now = new Map(theirs.batches.map((b) => [b.batchId, b]));
+  for (const id of [...d.upserts.map((u) => u.batchId), ...d.deletes]) {
+    const a = was.get(id), b = now.get(id);
+    if (!a && !b) continue; // a batch only I created
+    if (!a || !b || !same(a, b)) return null; // someone else changed or removed it too
+  }
+  const touched = new Set([...d.upserts.map((u) => u.batchId), ...d.deletes]);
+  const mineById = new Map(mine.batches.map((b) => [b.batchId, b]));
+  const batches = [
+    ...theirs.batches.filter((b) => !touched.has(b.batchId)),
+    ...d.upserts.map((u) => mineById.get(u.batchId)!),
+  ];
+  return { ...theirs, batches };
+}

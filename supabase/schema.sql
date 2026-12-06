@@ -239,3 +239,65 @@ do $$ begin
   begin alter publication supabase_realtime add table public.network_meta; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.audit_log; exception when duplicate_object then null; end;
 end $$;
+
+-- ───────────── SMS alerts (added later; safe to re-run) ─────────────
+alter table public.profiles add column if not exists phone text;
+alter table public.profiles add column if not exists sms_lang text not null default 'en';
+do $$ begin
+  alter table public.profiles add constraint profiles_sms_lang check (sms_lang in ('en','hi'));
+exception when duplicate_object then null; end $$;
+
+-- One row per alert ever sent; the primary key stops the same alert going out twice
+-- when several dashboards are open at once.
+create table if not exists public.sms_log (
+  key text primary key,
+  at timestamptz not null default now(),
+  triggered_by uuid references auth.users(id),
+  status text not null default 'claimed',
+  recipients int not null default 0,
+  details jsonb
+);
+alter table public.sms_log enable row level security;
+drop policy if exists read_sms_log on public.sms_log;
+create policy read_sms_log on public.sms_log for select to authenticated using (public.is_manager());
+
+-- Returns true for exactly one caller per alert key.
+create or replace function public.claim_alert(p_key text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.is_member() then raise exception 'not approved' using errcode = '42501'; end if;
+  insert into public.sms_log (key, triggered_by) values (p_key, auth.uid()) on conflict (key) do nothing;
+  get diagnostics n = row_count;
+  return n = 1;
+end $$;
+
+create or replace function public.finish_alert(p_key text, p_status text, p_recipients int, p_details jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_member() then raise exception 'not approved' using errcode = '42501'; end if;
+  update public.sms_log set status = p_status, recipients = p_recipients, details = p_details
+  where key = p_key and triggered_by = auth.uid();
+end $$;
+
+-- Who gets an alert: approved staff at the facility (stock alerts) plus all managers.
+-- Phone numbers never reach a browser: only the server (service-role key) may call this.
+create or replace function public.alert_recipients(p_facility text) returns table (name text, phone text, lang text)
+language sql stable security definer set search_path = public as $$
+  select coalesce(full_name, email), phone, sms_lang from public.profiles
+  where approved and phone is not null
+    and (role = 'manager' or (p_facility is not null and facility_id = p_facility))
+$$;
+
+-- Everyone may set their own alert phone number and language (nothing else on their profile).
+create or replace function public.set_my_alerts(p_phone text, p_lang text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  if p_phone is not null and p_phone !~ '^\+[1-9][0-9]{7,14}$' then raise exception 'phone must look like +919876543210' using errcode = '22023'; end if;
+  update public.profiles set phone = p_phone, sms_lang = coalesce(p_lang, 'en') where id = auth.uid();
+end $$;
+
+revoke all on function public.claim_alert, public.finish_alert, public.alert_recipients, public.set_my_alerts from public, anon, authenticated;
+grant execute on function public.claim_alert, public.finish_alert, public.set_my_alerts to authenticated;
+grant execute on function public.alert_recipients to service_role;

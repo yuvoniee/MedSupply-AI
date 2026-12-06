@@ -1,6 +1,7 @@
 "use client";
 import type { Analysis } from "@/lib/engine.ts";
 import type { Dataset } from "@/lib/types.ts";
+import RealDataCard from "@/components/RealDataCard.tsx";
 import { BACKTEST_DAYS } from "@/lib/forecast.ts";
 
 export default function AccuracyPanel({ ds, a }: { ds: Dataset; a: Analysis }) {
@@ -21,6 +22,7 @@ export default function AccuracyPanel({ ds, a }: { ds: Dataset; a: Analysis }) {
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
   return (
     <div className="space-y-4">
+      <RealDataCard />
       <div className="grid gap-3 md:grid-cols-3">
         <Card big={pct(s.forecastWape)} label="forecast error (WAPE) on 4 unseen weeks" tone="text-blue-700" />
         <Card big={pct(s.baselineWape)} label="error of a naive 'same as last week' forecast" tone="text-slate-500" />

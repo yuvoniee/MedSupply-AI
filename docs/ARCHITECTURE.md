@@ -151,3 +151,10 @@ Live mode setup:
 3. Put the project URL, the anon key and the service-role key in `.env.local`.
 4. Run `npm run seed:cloud`.
 5. Run `npm run dev`. Sign up: the first account becomes the district manager. Further sign-ups appear under **👥 Team**, where the manager approves them and assigns a facility.
+
+## Additions: SMS, offline, real-data validation
+
+- **SMS:** `app/api/sms/route.ts` → `claim_alert` (one sender per alert per day) → `alert_recipients` (service_role only) → Twilio → `finish_alert` writes `sms_log`. Texts in `lib/sms.ts`; Hindi kept within 3 Unicode parts.
+- **Offline:** `public/sw.js` caches the app shell. `lib/cloud/useCloudSync.ts` keeps the last state and a pending change in localStorage; on reconnect, `rebase()` in `lib/cloud/mapping.ts` replays local batch changes on top of the server's when they don't overlap, otherwise the server wins and the user is told.
+- **Validation:** `scripts/backtest-real.ts` on public pharmacy sales; results in `data/real/backtest-results.json`, shown in the Forecast accuracy tab.
+- **Code layout:** `app/page.tsx` holds state and actions; each tab is in `components/tabs/`, sharing a `DashCtx`.

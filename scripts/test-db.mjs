@@ -10,7 +10,7 @@ const tryq = async (sql, p) => { try { return { r: await db.query(sql, p) }; } c
 
 // minimal stand-in for what Supabase provides
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -84,5 +84,22 @@ ok(audit.length === 3, `audit log is append-only and has every commit (${audit.l
 ok(audit[0].actor === "Ravi Pharm" && audit[1].kind === "transfer" && audit[1].facility_ids.sort().join() === "F1,F6", "audit rows record who, what and which facilities");
 const b = Object.fromEntries((await db.query("select batch_id, quantity, available_from::text a from batches")).rows.map((x) => [x.batch_id, x]));
 ok(b.B6.quantity === 40 && b.B1.quantity === 80 && b["T1-B1"].a === "2026-12-07", "final stock is exactly what was committed");
+// ── SMS alerts ──
+await as(PH);
+const c1 = await tryq("select claim_alert('crit:F6:M01:2026-12-06') ok"), c2 = await tryq("select claim_alert('crit:F6:M01:2026-12-06') ok");
+ok(c1.r?.rows[0].ok === true && c2.r?.rows[0].ok === false, "an alert can be claimed only once (no duplicate SMS)");
+ok(!!(await tryq("select * from alert_recipients('F6')")).e, "staff cannot read other people's phone numbers");
+ok((await tryq("select set_my_alerts('12345', 'hi')")).e?.code === "22023", "invalid phone number rejected");
+ok(!(await tryq("select set_my_alerts('+919876543210', 'hi')")).e, "user sets own phone number and Hindi alerts");
+await tryq("update profiles set phone = '+910000000000' where id <> auth.uid()");
+await db.exec("reset role");
+ok((await db.query("select count(*)::int n from profiles where phone = '+910000000000'")).rows[0].n === 0, "users cannot set other people's phone numbers");
+await as(MGR); await tryq("select set_my_alerts('+919000000001', 'en')");
+await db.exec("reset role"); await db.exec("set role service_role");
+const rec = (await db.query("select name, lang from alert_recipients('F6') order by name")).rows;
+ok(rec.length === 2 && rec.find((x) => x.name === "Ravi Pharm")?.lang === "hi", "server finds the facility's pharmacist (Hindi) and the manager");
+const rec1 = (await db.query("select name from alert_recipients('F1')")).rows;
+ok(rec1.length === 1 && rec1[0].name === "Asha Manager", "pharmacists of other facilities are not alerted");
+await db.exec("reset role");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

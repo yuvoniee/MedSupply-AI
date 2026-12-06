@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import type { Dataset } from "../lib/types.ts";
-import { batchRow, buildHistory, diff, toBatch, usageRows } from "../lib/cloud/mapping.ts";
+import { batchRow, buildHistory, diff, rebase, toBatch, usageRows } from "../lib/cloud/mapping.ts";
 import { applyTransfer, simulateDays } from "../lib/actions.ts";
 import { analyse } from "../lib/engine.ts";
 
@@ -30,3 +30,25 @@ assert.deepEqual(buildHistory(ds.facilities, ds.medicines, sim.today, sim.histor
 // 6. undoing the simulation deletes those days again
 assert.equal(diff(sim, ds).usageDeleteFrom, ds.today);
 console.log("sync mapping: all 6 checks passed");
+
+// 7. offline merge: my change and someone else's change to different batches both survive
+{
+  const [x, y] = ds.batches;
+  const mine = { ...ds, batches: ds.batches.map((b) => (b.batchId === x.batchId ? { ...b, quantity: 1 } : b)) };
+  const theirs = { ...ds, batches: ds.batches.map((b) => (b.batchId === y.batchId ? { ...b, quantity: 2 } : b)) };
+  const merged = rebase(ds, mine, theirs)!;
+  assert.ok(merged, "non-overlapping changes merge");
+  assert.equal(merged.batches.find((b) => b.batchId === x.batchId)!.quantity, 1);
+  assert.equal(merged.batches.find((b) => b.batchId === y.batchId)!.quantity, 2);
+  assert.equal(merged.batches.length, ds.batches.length);
+  // 8. both changed the same batch → conflict, never a silent overwrite
+  const clash = { ...ds, batches: ds.batches.map((b) => (b.batchId === x.batchId ? { ...b, quantity: 7 } : b)) };
+  assert.equal(rebase(ds, mine, clash), null);
+  // 9. an offline transfer (new in-transit batch + reduced donor) merges onto newer data
+  const t = analyse(ds).transfers[0];
+  const m2 = rebase(ds, applyTransfer(ds, t), theirs)!;
+  assert.ok(m2 && m2.batches.some((b) => b.source === `transfer ${t.id}`), "offline transfer merges");
+  // 10. clock changes are never merged blindly
+  assert.equal(rebase(ds, simulateDays(ds, 1).ds, theirs), null);
+}
+console.log("offline merge: all 4 checks passed");

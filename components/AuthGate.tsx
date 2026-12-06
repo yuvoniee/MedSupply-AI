@@ -24,8 +24,11 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
     if (!supabase || !session) { setProfile(null); return; }
     let stop = false, ready = false;
     const load = async () => {
-      const { data } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
-      const p = data as Profile | null;
+      const KEY = `medsupply-profile-${session.user.id}`;
+      const { data, error } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      let p = data as Profile | null;
+      if (p) localStorage.setItem(KEY, JSON.stringify(p));
+      else if (error) { try { p = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { p = null; } } // offline: last known profile
       ready = !!p?.approved && (p.role === "manager" || !!p.facility_id);
       if (!stop) setProfile(p);
     };

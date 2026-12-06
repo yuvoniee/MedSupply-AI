@@ -1,0 +1,447 @@
+{
+  "dataset": "Pharma sales data (Kaggle), one pharmacy, daily sales of 8 ATC groups",
+  "period": {
+    "from": "2014-01-02",
+    "to": "2019-10-08",
+    "days": 2106
+  },
+  "evaluated": {
+    "from": "2018-09-19",
+    "to": "2019-10-08",
+    "origins": 52,
+    "horizonDays": 28,
+    "historyDays": 180
+  },
+  "overall": {
+    "wape": 0.489,
+    "naiveWape": 0.588,
+    "improvementVsNaive": 0.168,
+    "bandCoverage80": 0.797,
+    "policy": {
+      "medsupply": {
+        "stockoutDays": 113,
+        "fillRate": 0.9568,
+        "avgStock": 465.5
+      },
+      "ruleOfThumb": {
+        "stockoutDays": 61,
+        "fillRate": 0.9805,
+        "avgStock": 661.4
+      }
+    }
+  },
+  "tradeoff": {
+    "medsupplyBySafetyFactor": [
+      {
+        "param": 0.5,
+        "stockoutDays": 279,
+        "fillRate": 0.9034,
+        "avgStock": 330.4
+      },
+      {
+        "param": 1,
+        "stockoutDays": 192,
+        "fillRate": 0.9302,
+        "avgStock": 386.7
+      },
+      {
+        "param": 1.645,
+        "stockoutDays": 113,
+        "fillRate": 0.9568,
+        "avgStock": 465.5
+      },
+      {
+        "param": 2,
+        "stockoutDays": 74,
+        "fillRate": 0.9665,
+        "avgStock": 512.5
+      },
+      {
+        "param": 2.5,
+        "stockoutDays": 47,
+        "fillRate": 0.9755,
+        "avgStock": 581.7
+      },
+      {
+        "param": 3,
+        "stockoutDays": 33,
+        "fillRate": 0.9815,
+        "avgStock": 652.9
+      },
+      {
+        "param": 3.5,
+        "stockoutDays": 21,
+        "fillRate": 0.9865,
+        "avgStock": 724.8
+      },
+      {
+        "param": 4,
+        "stockoutDays": 16,
+        "fillRate": 0.9909,
+        "avgStock": 797.5
+      },
+      {
+        "param": 5,
+        "stockoutDays": 6,
+        "fillRate": 0.9944,
+        "avgStock": 946.4
+      }
+    ],
+    "ruleByWeeksOfCover": [
+      {
+        "param": 2,
+        "stockoutDays": 359,
+        "fillRate": 0.8858,
+        "avgStock": 267.7
+      },
+      {
+        "param": 2.5,
+        "stockoutDays": 157,
+        "fillRate": 0.9505,
+        "avgStock": 454.1
+      },
+      {
+        "param": 3,
+        "stockoutDays": 61,
+        "fillRate": 0.9805,
+        "avgStock": 661.4
+      },
+      {
+        "param": 3.5,
+        "stockoutDays": 17,
+        "fillRate": 0.9929,
+        "avgStock": 880.9
+      },
+      {
+        "param": 4,
+        "stockoutDays": 5,
+        "fillRate": 0.9974,
+        "avgStock": 1106.1
+      },
+      {
+        "param": 5,
+        "stockoutDays": 0,
+        "fillRate": 1,
+        "avgStock": 1563.8
+      },
+      {
+        "param": 6,
+        "stockoutDays": 0,
+        "fillRate": 1,
+        "avgStock": 2030.1
+      }
+    ],
+    "atEqualStock": [
+      {
+        "ruleWeeksOfCover": 2,
+        "avgStock": 267.7,
+        "ruleStockoutDays": 359,
+        "ruleFill": 0.8858,
+        "medsupply": null
+      },
+      {
+        "ruleWeeksOfCover": 2.5,
+        "avgStock": 454.1,
+        "ruleStockoutDays": 157,
+        "ruleFill": 0.9505,
+        "medsupply": {
+          "stockoutDays": 124.4,
+          "fillRate": 0.953
+        }
+      },
+      {
+        "ruleWeeksOfCover": 3,
+        "avgStock": 661.4,
+        "ruleStockoutDays": 61,
+        "ruleFill": 0.9805,
+        "medsupply": {
+          "stockoutDays": 31.6,
+          "fillRate": 0.9821
+        }
+      },
+      {
+        "ruleWeeksOfCover": 3.5,
+        "avgStock": 880.9,
+        "ruleStockoutDays": 17,
+        "ruleFill": 0.9929,
+        "medsupply": {
+          "stockoutDays": 10.4,
+          "fillRate": 0.9929
+        }
+      },
+      {
+        "ruleWeeksOfCover": 4,
+        "avgStock": 1106.1,
+        "ruleStockoutDays": 5,
+        "ruleFill": 0.9974,
+        "medsupply": null
+      },
+      {
+        "ruleWeeksOfCover": 5,
+        "avgStock": 1563.8,
+        "ruleStockoutDays": 0,
+        "ruleFill": 1,
+        "medsupply": null
+      },
+      {
+        "ruleWeeksOfCover": 6,
+        "avgStock": 2030.1,
+        "ruleStockoutDays": 0,
+        "ruleFill": 1,
+        "medsupply": null
+      }
+    ],
+    "atEqualStockouts": [
+      {
+        "ruleWeeksOfCover": 2,
+        "stockoutDays": 359,
+        "ruleStock": 267.7,
+        "medsupplyStock": null,
+        "stockSaving": null
+      },
+      {
+        "ruleWeeksOfCover": 2.5,
+        "stockoutDays": 157,
+        "ruleStock": 454.1,
+        "medsupplyStock": 421.6,
+        "stockSaving": 0.072
+      },
+      {
+        "ruleWeeksOfCover": 3,
+        "stockoutDays": 61,
+        "ruleStock": 661.4,
+        "medsupplyStock": 545.8,
+        "stockSaving": 0.175
+      },
+      {
+        "ruleWeeksOfCover": 3.5,
+        "stockoutDays": 17,
+        "ruleStock": 880.9,
+        "medsupplyStock": 783,
+        "stockSaving": 0.111
+      },
+      {
+        "ruleWeeksOfCover": 4,
+        "stockoutDays": 5,
+        "ruleStock": 1106.1,
+        "medsupplyStock": null,
+        "stockSaving": null
+      },
+      {
+        "ruleWeeksOfCover": 5,
+        "stockoutDays": 0,
+        "ruleStock": 1563.8,
+        "medsupplyStock": null,
+        "stockSaving": null
+      },
+      {
+        "ruleWeeksOfCover": 6,
+        "stockoutDays": 0,
+        "ruleStock": 2030.1,
+        "medsupplyStock": null,
+        "stockSaving": null
+      }
+    ]
+  },
+  "groups": {
+    "M01AB": {
+      "name": "Anti-inflammatory (acetic acid derivatives, e.g. diclofenac)",
+      "wape": 0.467,
+      "naiveWape": 0.581,
+      "bandCoverage": 0.786,
+      "modelsChosen": {
+        "Weekday moving average": 34,
+        "Holt-Winters (weekly)": 14,
+        "Damped trend smoothing": 3,
+        "Seasonal naive": 1
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 14,
+          "fillRate": 0.967,
+          "avgStock": 36.4
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 0,
+          "fillRate": 1,
+          "avgStock": 53.9
+        },
+        "days": 371
+      }
+    },
+    "M01AE": {
+      "name": "Anti-inflammatory (propionic acid derivatives, e.g. ibuprofen)",
+      "wape": 0.515,
+      "naiveWape": 0.614,
+      "bandCoverage": 0.784,
+      "modelsChosen": {
+        "Damped trend smoothing": 9,
+        "Seasonal naive": 5,
+        "Weekday moving average": 24,
+        "Holt-Winters (weekly)": 14
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 19,
+          "fillRate": 0.943,
+          "avgStock": 29.7
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 9,
+          "fillRate": 0.986,
+          "avgStock": 40.8
+        },
+        "days": 371
+      }
+    },
+    "N02BA": {
+      "name": "Analgesic (salicylic acid, e.g. aspirin)",
+      "wape": 0.563,
+      "naiveWape": 0.688,
+      "bandCoverage": 0.802,
+      "modelsChosen": {
+        "Weekday moving average": 31,
+        "Damped trend smoothing": 9,
+        "Holt-Winters (weekly)": 10,
+        "Seasonal naive": 2
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 13,
+          "fillRate": 0.971,
+          "avgStock": 26.4
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 3,
+          "fillRate": 0.993,
+          "avgStock": 31.6
+        },
+        "days": 371
+      }
+    },
+    "N02BE": {
+      "name": "Analgesic (anilides, e.g. paracetamol)",
+      "wape": 0.38,
+      "naiveWape": 0.441,
+      "bandCoverage": 0.777,
+      "modelsChosen": {
+        "Holt-Winters (weekly)": 9,
+        "Weekday moving average": 25,
+        "Damped trend smoothing": 14,
+        "Seasonal naive": 4
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 16,
+          "fillRate": 0.95,
+          "avgStock": 186
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 5,
+          "fillRate": 0.982,
+          "avgStock": 312.7
+        },
+        "days": 371
+      }
+    },
+    "N05B": {
+      "name": "Anxiolytics",
+      "wape": 0.409,
+      "naiveWape": 0.519,
+      "bandCoverage": 0.781,
+      "modelsChosen": {
+        "Holt-Winters (weekly)": 11,
+        "Damped trend smoothing": 5,
+        "Weekday moving average": 36
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 16,
+          "fillRate": 0.965,
+          "avgStock": 56.7
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 2,
+          "fillRate": 0.996,
+          "avgStock": 87.3
+        },
+        "days": 371
+      }
+    },
+    "N05C": {
+      "name": "Hypnotics and sedatives",
+      "wape": 1.373,
+      "naiveWape": 1.517,
+      "bandCoverage": 0.813,
+      "modelsChosen": {
+        "Weekday moving average": 18,
+        "Holt-Winters (weekly)": 10,
+        "Damped trend smoothing": 19,
+        "Seasonal naive": 5
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 4,
+          "fillRate": 0.982,
+          "avgStock": 13.5
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 12,
+          "fillRate": 0.942,
+          "avgStock": 8.1
+        },
+        "days": 371
+      }
+    },
+    "R03": {
+      "name": "Asthma / obstructive airway drugs",
+      "wape": 0.843,
+      "naiveWape": 1.037,
+      "bandCoverage": 0.849,
+      "modelsChosen": {
+        "Holt-Winters (weekly)": 10,
+        "Seasonal naive": 2,
+        "Weekday moving average": 27,
+        "Damped trend smoothing": 13
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 16,
+          "fillRate": 0.967,
+          "avgStock": 88.3
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 19,
+          "fillRate": 0.947,
+          "avgStock": 91.6
+        },
+        "days": 371
+      }
+    },
+    "R06": {
+      "name": "Antihistamines",
+      "wape": 0.585,
+      "naiveWape": 0.699,
+      "bandCoverage": 0.783,
+      "modelsChosen": {
+        "Damped trend smoothing": 18,
+        "Holt-Winters (weekly)": 12,
+        "Weekday moving average": 20,
+        "Seasonal naive": 2
+      },
+      "policy": {
+        "medsupply": {
+          "stockoutDays": 15,
+          "fillRate": 0.955,
+          "avgStock": 28.5
+        },
+        "ruleOfThumb": {
+          "stockoutDays": 11,
+          "fillRate": 0.969,
+          "avgStock": 35.5
+        },
+        "days": 371
+      }
+    }
+  }
+}

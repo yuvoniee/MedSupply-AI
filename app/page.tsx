@@ -22,26 +22,19 @@ import FacilityView from "@/components/FacilityView.tsx";
 import AuthGate, { type CloudUser } from "@/components/AuthGate.tsx";
 import TeamPanel from "@/components/TeamPanel.tsx";
 import { useCloudSync } from "@/lib/cloud/useCloudSync.ts";
-import type { ExplainContext } from "@/app/api/explain/route.ts";
+import { authHeader } from "@/lib/cloud/client.ts";
+import Welcome from "@/components/Welcome.tsx";
+import MedicineDrawer from "@/components/MedicineDrawer.tsx";
+import OverviewTab from "@/components/tabs/OverviewTab.tsx";
+import TransfersTab from "@/components/tabs/TransfersTab.tsx";
+import ProcurementTab from "@/components/tabs/ProcurementTab.tsx";
+import ExpiryTab from "@/components/tabs/ExpiryTab.tsx";
+import type { DashCtx } from "@/components/tabs/context.ts";
+import { days, Kpi, money, Table } from "@/components/ui.tsx";
 
 const INITIAL = dataset as Dataset;
 const STORE = "medsupply-state-v3";
 
-const RISK_STYLE: Record<Risk, string> = {
-  critical: "bg-red-600 text-white",
-  high: "bg-orange-400 text-white",
-  medium: "bg-amber-100 text-amber-900",
-  low: "bg-emerald-50 text-emerald-800",
-};
-const RISK_PILL: Record<Risk, string> = {
-  critical: "bg-red-100 text-red-700 ring-red-200",
-  high: "bg-orange-100 text-orange-700 ring-orange-200",
-  medium: "bg-amber-100 text-amber-800 ring-amber-200",
-  low: "bg-emerald-100 text-emerald-700 ring-emerald-200",
-};
-const money = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
-const pct = (p?: number) => (p === undefined ? "—" : `${Math.round(p * 100)}%`);
-const days = (d: number) => (d >= 90 ? "90+" : String(d));
 
 type Tab = "overview" | "transfers" | "procurement" | "expiry" | "impact" | "accuracy" | "log";
 interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" | "undo" | "import" | "reset" }
@@ -116,7 +109,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
 
   // ── SMS alerts for new critical risks and outbreak clusters ──
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || (cloud && sync.state === "loading")) return; // wait for the real data before alerting
     const fresh: Sms[] = [];
     for (const s of a.status.filter((x) => x.risk === "critical")) {
       const k = `crit:${s.facilityId}:${s.medicineId}:${ds.today.slice(0, 7)}`;
@@ -125,18 +118,29 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
       const t = transfers.find((x) => x.toFacilityId === s.facilityId && x.medicineId === s.medicineId);
       const p = procurement.find((x) => x.facilityId === s.facilityId && x.medicineId === s.medicineId);
       fresh.push({
-        id: k, at: ds.today, to: `Pharmacist, ${F[s.facilityId].name}`,
-        text: `MedSupply ALERT: ${M[s.medicineId].name} will run out in ~${s.daysOfStock} days (${pct(s.pStockout7)} chance within 7 days). ${t ? `Transfer ${t.id}: ${t.quantity} units from ${F[t.fromFacilityId].name} proposed.` : p ? `Order ${p.quantity} units today.` : "No surplus nearby — escalate to district store."} Open dashboard to approve.`,
+        id: k, at: ds.today, to: `Pharmacist, ${F[s.facilityId].name}`, facilityId: s.facilityId,
+        payload: { type: "stockout", medicine: M[s.medicineId].name, facility: F[s.facilityId].name, days: s.daysOfStock, chance7: s.pStockout7 ?? 0,
+          action: t ? { kind: "transfer", id: t.id, qty: t.quantity, from: F[t.fromFacilityId].name } : p ? { kind: "order", qty: p.quantity } : { kind: "escalate" } },
       });
     }
     for (const o of a.outbreaks.filter((x) => x.cluster)) {
       const k = `out:${o.medicineId}:${o.facilityIds.join(",")}`;
       if (notified.current.has(k)) continue;
       notified.current.add(k);
-      fresh.push({ id: k, at: ds.today, to: "District health officer", text: `MedSupply EARLY WARNING: ${o.message}` });
+      fresh.push({ id: k, at: ds.today, to: "District health officer", facilityId: null,
+        payload: { type: "outbreak", medicine: M[o.medicineId].name, facilities: o.facilityIds.map((id) => F[id].name), growthPct: o.growthPct } });
     }
     if (fresh.length) { setSms((x) => [...fresh, ...x]); setSmsUnread((n) => n + fresh.length); }
-  }, [a, hydrated, ds.today, transfers, procurement, F, M]);
+    // live mode: send each alert as a real SMS (the server makes sure it goes out once, whoever has the dashboard open)
+    if (cloud) for (const m of fresh) void (async () => {
+      const mark = (delivery: string) => setSms((x) => x.map((y) => (y.id === m.id ? { ...y, delivery } : y)));
+      try {
+        const r = await fetch("/api/sms", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ key: `${m.id}:${ds.today}`, facilityId: m.facilityId, payload: m.payload }) });
+        const j = await r.json();
+        mark(j.status === "sent" ? `✓ Sent by SMS to ${j.sent} ${j.sent === 1 ? "person" : "people"}` : j.status === "already-sent" ? "✓ Already sent from another screen" : j.status === "no-recipients" ? "Not sent: nobody has added a phone number (⚙)" : j.status === "not-configured" ? "Preview only: SMS provider not set up" : `Not sent: ${j.error ?? r.status}`);
+      } catch { mark("Not sent: no connection"); }
+    })();
+  }, [a, hydrated, ds.today, transfers, procurement, F, M, cloud, sync.state]);
 
   // ── actions ──
   /** Save the current state so the next action can be undone. */
@@ -229,9 +233,16 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
     { id: "log", label: cloud ? "Audit log" : "Decision log", count: cloud ? sync.audit.length : log.length },
   ];
   const priorities = a.status.filter((s) => s.risk === "critical" || s.risk === "high").sort((x, y) => (y.pStockout7 ?? 0) - (x.pStockout7 ?? 0) || x.daysOfStock - y.daysOfStock);
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => { if (!localStorage.getItem("medsupply-welcomed")) setWelcome(true); }, []);
+  const ctx: DashCtx = {
+    ds, a, view, st, F, M, transfers, procurement, runs, inTransit, priorities, highlightRun, setHighlightRun,
+    select: (f, m) => setSelected({ f, m }), approve: (t) => approve(t), reject, approveRun, placeOrder,
+  };
 
   return (
     <div className="min-h-screen pb-24">
+      {welcome && <Welcome critical={a.summary.criticalCount} transfers={transfers.length} onStart={() => { setWelcome(false); localStorage.setItem("medsupply-welcomed", "1"); }} />}
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
@@ -266,8 +277,8 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
             <button onClick={reset} title={cloud ? "Reload the starting stock for everyone (manager only)" : undefined} className="px-1 text-sm text-slate-500 hover:text-slate-900">Reset</button>
             </>}
             {cloud && <>
-              <span title={sync.state === "synced" ? "All changes saved to the shared database" : sync.state} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${sync.state === "synced" ? "bg-emerald-50 text-emerald-700" : sync.state === "saving" || sync.state === "loading" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
-                <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? "Live" : sync.state === "saving" ? "Saving…" : sync.state === "loading" ? "Loading…" : "Offline"}
+              <span title={sync.state === "synced" ? "All changes saved to the shared database" : sync.pending ? `Saved on this device at ${new Date(sync.pending.at).toLocaleTimeString()}; it will be sent when the connection returns` : sync.state} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${sync.state === "synced" ? "bg-emerald-50 text-emerald-700" : sync.state === "saving" || sync.state === "loading" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
+                <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? "Live" : sync.state === "saving" ? "Saving…" : sync.state === "loading" ? "Loading…" : sync.pending ? "Offline · 1 change waiting" : "Offline"}
               </span>
               <button onClick={() => setTeamOpen(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">👥 {sync.online.length} online</button>
               <button onClick={cloud.signOut} title={cloud.profile.email} className="px-1 text-sm text-slate-500 hover:text-slate-900">Sign out ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>
@@ -314,177 +325,20 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
 
         {tab === "overview" && (
           <>
-            <section className="grid gap-4 lg:grid-cols-[440px_1fr]">
-              <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="mb-1 flex items-center justify-between px-1 text-sm font-medium">Network <span className="text-xs font-normal text-slate-400">dashed lines = planned delivery runs · ❄ = fridge</span></div>
-                <div className="h-[300px]"><NetworkMap ds={ds} a={view} highlightRun={highlightRun} /></div>
-              </div>
-              <div className="space-y-3">
-                {a.outbreaks.map((o) => (
-                  <div key={o.medicineId} className={`rounded-xl border p-3 text-sm ${o.cluster ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-                    <div className="mb-0.5 text-xs font-semibold uppercase tracking-wide">{o.cluster ? "⚠ Possible outbreak" : "Unusual demand"} · +{o.growthPct}%</div>
-                    {o.message}
-                  </div>
-                ))}
-                <div className="rounded-xl border border-slate-200 bg-white">
-                  <div className="border-b border-slate-100 px-4 py-2.5 text-sm font-medium">Today&apos;s priorities</div>
-                  {priorities.length ? priorities.slice(0, 6).map((s) => {
-                    const t = transfers.find((x) => x.toFacilityId === s.facilityId && x.medicineId === s.medicineId);
-                    const p = procurement.find((x) => x.facilityId === s.facilityId && x.medicineId === s.medicineId);
-                    return (
-                      <button key={s.facilityId + s.medicineId} onClick={() => setSelected({ f: s.facilityId, m: s.medicineId })} className="flex w-full items-center gap-3 border-b border-slate-50 px-4 py-2 text-left text-sm hover:bg-slate-50">
-                        <Pill risk={s.risk} />
-                        <span className="flex-1"><b>{M[s.medicineId].name}</b> at {F[s.facilityId].name}<span className="block text-xs text-slate-500">{s.daysOfStock} days left · {pct(s.pStockout7)} chance of running out this week</span></span>
-                        <span className="text-xs text-slate-500">{t ? `→ transfer ${t.id}` : p ? `→ order ${p.quantity}` : s.inTransit ? `${s.inTransit} in transit` : ""}</span>
-                      </button>
-                    );
-                  }) : <p className="px-4 py-6 text-sm text-slate-500">No critical or high risks. 🎉</p>}
-                </div>
-              </div>
-            </section>
-
-            <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-slate-500">
-                    <th className="sticky left-0 bg-white px-4 py-3 font-medium">Medicine · days of stock left</th>
-                    {ds.facilities.map((f) => (
-                      <th key={f.id} className="px-2 py-3 text-center font-medium">{f.name}<div className="font-normal text-slate-400">{f.type}{f.coldStorage ? " · ❄" : " · no fridge"}</div></th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {ds.medicines.map((m) => (
-                    <tr key={m.id} className="border-t border-slate-100">
-                      <td className="sticky left-0 bg-white px-4 py-2">
-                        <div className="font-medium">{m.name}{m.coldChain && <span title="Cold chain 2–8 °C" className="ml-1 text-sky-600">❄</span>}</div>
-                        <div className="text-xs text-slate-400">{m.category} · lead {m.leadTimeDays}d{m.essential ? " · priority" : ""}</div>
-                      </td>
-                      {ds.facilities.map((f) => {
-                        const s = st[`${f.id}:${m.id}`];
-                        if (s.notStocked) return <td key={f.id} className="px-1.5 py-1.5"><div className="rounded-md bg-slate-50 py-2 text-center text-xs text-slate-300" title="Not stocked here">—</div></td>;
-                        return (
-                          <td key={f.id} className="px-1.5 py-1.5">
-                            <button onClick={() => setSelected({ f: f.id, m: m.id })}
-                              className={`relative w-full rounded-md px-2 py-1.5 text-center tabular leading-tight transition hover:ring-2 hover:ring-blue-400 ${RISK_STYLE[s.risk]}`}>
-                              <span className="font-semibold">{days(s.daysOfStock)}</span><span className="text-xs opacity-75"> d</span>
-                              {(s.risk === "critical" || s.risk === "high") && s.pStockoutLead !== undefined && <span className="block text-[10px] opacity-90">{pct(s.pStockoutLead)} risk</span>}
-                              {s.expiringUnits > 0 && <span title={`${s.expiringUnits} units will expire unused`} className="absolute right-1 top-1 h-2 w-2 rounded-full bg-purple-600 ring-2 ring-white" />}
-                              {s.inTransit > 0 && <span title={`${s.inTransit} units in transit`} className="absolute left-1 top-0.5 text-[10px]">🚚</span>}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="flex flex-wrap gap-4 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
-                {(["critical", "high", "medium", "low"] as Risk[]).map((r) => <span key={r} className="flex items-center gap-1.5"><span className={`h-3 w-3 rounded ${RISK_STYLE[r]}`} />{r}</span>)}
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-purple-600" />will expire unused</span>
-                <span>🚚 stock in transit</span>
-                <span>% = chance of running out before a new order could arrive</span>
-                <span className="ml-auto">Click a cell for forecast, probabilities and AI explanation</span>
-              </div>
-            </section>
+            <OverviewTab ctx={ctx} />
           </>
         )}
 
         {tab === "transfers" && (
-          <section className="space-y-4">
-            <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
-              <div className="space-y-3">
-                {a.plannerComparison && (
-                  <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
-                    <b className="text-slate-800">Network optimiser</b> (linear programme): maximises priority-weighted shortage covered plus stock rescued from expiry, minus distance, subject to donor safety stock, cold chain (fridge at both ends, ≤60 km) and use-before-expiry.
-                    {" "}It covers <b>{Math.round(a.plannerComparison.optimal.priorityCoverage * 100)}%</b> of priority-weighted need
-                    {a.plannerComparison.optimal.priorityCoverage > a.plannerComparison.greedy.priorityCoverage + 0.005 || a.plannerComparison.optimal.wasteAvoidedValue > a.plannerComparison.greedy.wasteAvoidedValue
-                      ? <> vs <b>{Math.round(a.plannerComparison.greedy.priorityCoverage * 100)}%</b> for first-come matching, and rescues {money(a.plannerComparison.optimal.wasteAvoidedValue)} vs {money(a.plannerComparison.greedy.wasteAvoidedValue)} from expiry.</>
-                      : <>; in this scenario simple first-come matching happens to reach the same plan.</>}
-                  </div>
-                )}
-                {runs.length ? runs.map((r) => (
-                  <div key={r.id} onMouseEnter={() => setHighlightRun(r.id)} onMouseLeave={() => setHighlightRun(null)}
-                    className={`rounded-xl border bg-white p-4 ${r.vehicle === "cold-van" ? "border-sky-300" : "border-slate-200"} ${highlightRun === r.id ? "ring-2 ring-blue-400" : ""}`}>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xl">{r.vehicle === "cold-van" ? "❄" : "🚐"}</span>
-                      <div className="flex-1">
-                        <div className="font-medium">Run {r.id}: {F[r.fromFacilityId].name} → {r.stops.map((s) => F[s.facilityId].name).join(" → ")}</div>
-                        <div className="text-xs text-slate-500">{r.vehicle === "cold-van" ? "Refrigerated van, 2–8 °C" : "Van"} · {r.km} km round trip · {r.crates}/{r.capacity} crates
-                          <span className="ml-2 inline-block h-1.5 w-20 overflow-hidden rounded bg-slate-100 align-middle"><span className="block h-full bg-blue-500" style={{ width: `${(r.crates / r.capacity) * 100}%` }} /></span>
-                        </div>
-                      </div>
-                      <button onClick={() => printTransferOrder(ds, r, transfers)} className="rounded-md border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">🖨 Transfer order</button>
-                      <button onClick={() => approveRun(r)} className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700">Approve run</button>
-                    </div>
-                    <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">
-                      {r.stops.flatMap((s) => s.transferIds).map((id) => {
-                        const t = transfers.find((x) => x.id === id)!;
-                        return (
-                          <div key={id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-                            <span className="w-10 text-xs text-slate-400">{t.id}</span>
-                            <button className="min-w-40 flex-1 text-left font-medium hover:text-blue-700" onClick={() => setSelected({ f: t.toFacilityId, m: t.medicineId })}>{t.quantity} × {M[t.medicineId].name}</button>
-                            <span className="text-xs text-slate-500">to {F[t.toFacilityId].name} · {t.distanceKm} km</span>
-                            <span className="tabular text-xs">cover <span className="text-red-600">{t.daysOfStockBefore}d</span> → <b className="text-emerald-700">{days(t.daysOfStockAfter)}d</b></span>
-                            {t.wasteAvoidedUnits > 0 && <span className="rounded bg-purple-50 px-1.5 text-xs text-purple-700">{t.wasteAvoidedUnits} saved from expiry</span>}
-                            {t.donorSafeProb !== undefined && <span className="text-xs text-slate-400" title="Chance the donor still does not run out during its own lead time">donor safe {pct(t.donorSafeProb)}</span>}
-                            <button onClick={() => reject(t)} className="text-xs text-slate-400 hover:text-red-600">Reject</button>
-                            <button onClick={() => approve(t)} className="text-xs font-medium text-emerald-700 hover:underline">Approve</button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )) : <Empty text="No redistribution needed right now." />}
-              </div>
-              <div className="h-fit rounded-xl border border-slate-200 bg-white p-3 lg:sticky lg:top-24">
-                <div className="mb-1 px-1 text-sm font-medium">Delivery runs</div>
-                <div className="h-[300px]"><NetworkMap ds={ds} a={view} highlightRun={highlightRun} /></div>
-              </div>
-            </div>
-          </section>
+          <TransfersTab ctx={ctx} />
         )}
 
         {tab === "procurement" && (
-          <>
-            <Table empty="No purchases needed: stock, transit and transfers cover the forecast."
-              head={["Urgency", "Facility", "Medicine", "Order qty", "Order by", "Reorder point", "Cost", ""]}
-              rows={procurement.map((p) => [
-                <Pill key="u" risk={p.urgency} />,
-                F[p.facilityId].name,
-                <button key="m" className="text-left font-medium hover:text-blue-700" onClick={() => setSelected({ f: p.facilityId, m: p.medicineId })}>{M[p.medicineId].name}{M[p.medicineId].coldChain ? " ❄" : ""}</button>,
-                <b key="q" className="tabular">{p.quantity}</b>,
-                <span key="o" className={`tabular ${p.orderBy <= ds.today ? "font-medium text-red-600" : ""}`}>{p.orderBy <= ds.today ? "today" : p.orderBy}</span>,
-                <span key="r" className="tabular">{p.reorderPoint}</span>,
-                <span key="c" className="tabular">{money(p.cost)}</span>,
-                <div key="a" className="text-right"><button onClick={() => placeOrder(p.facilityId, p.medicineId, p.quantity)} className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700">Place order</button></div>,
-              ])} />
-            <h3 className="pt-2 text-sm font-semibold">In transit ({inTransit.length})</h3>
-            <Table empty="Nothing in transit."
-              head={["Medicine", "To", "Qty", "Arrives", "Source"]}
-              rows={inTransit.map((b) => [M[b.medicineId].name, F[b.facilityId].name, <b key="q" className="tabular">{b.quantity}</b>, <span key="d" className="tabular">{b.availableFrom} ({daysBetween(ds.today, b.availableFrom!)}d)</span>, b.source ?? ""])} />
-          </>
+          <ProcurementTab ctx={ctx} />
         )}
 
         {tab === "expiry" && (
-          <Table empty="Nothing is projected to expire unused."
-            head={["Facility", "Medicine", "Expiring unused", "Value", "Next expiry", "Recommended action"]}
-            rows={a.status.filter((s) => s.expiringUnits > 0).sort((x, y) => y.expiringValue - x.expiringValue).map((s) => {
-              const out = transfers.filter((t) => t.fromFacilityId === s.facilityId && t.medicineId === s.medicineId);
-              const d = s.nextExpiry ? daysBetween(ds.today, s.nextExpiry) : 0;
-              const action = out.length
-                ? `Transfer ${out.reduce((n, t) => n + t.quantity, 0)} units to ${out.map((t) => F[t.toFacilityId].name).join(", ")} (see Redistribution)`
-                : d <= 30 ? "No facility can use it in time: dispense first and ask the supplier about a return or credit"
-                  : "Dispense this batch first and pause reorders until it is used";
-              return [
-                F[s.facilityId].name,
-                <button key="m" className="text-left font-medium hover:text-blue-700" onClick={() => setSelected({ f: s.facilityId, m: s.medicineId })}>{M[s.medicineId].name}</button>,
-                <b key="u" className="tabular">{s.expiringUnits}</b>,
-                <span key="v" className="tabular">{money(s.expiringValue)}</span>,
-                <span key="e" className="tabular">{s.nextExpiry} <span className="text-slate-400">({d}d)</span></span>,
-                <span key="a" className="text-slate-600">{action}</span>,
-              ];
-            })} />
+          <ExpiryTab ctx={ctx} />
         )}
 
         {tab === "impact" && <ImpactPanel result={impact} progress={impactProgress} onRun={runComparison} />}
@@ -503,7 +357,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
       </main>
 
       {selected && (
-        <Drawer
+        <MedicineDrawer
           onClose={() => { setSelected(null); setAutoExplain(false); }}
           ds={ds} whatIf={whatIfLabel} autoExplain={autoExplain}
           status={st[`${selected.f}:${selected.m}`]} allStatus={a.status}
@@ -533,7 +387,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
         setDs((d) => Object.entries(by).reduce((acc, [f, rows]) => applyStockCount(acc, f, rows), d));
         addLog("import", `Imported stock count ${summary}`);
       }} />}
-      {smsOpen && <SmsPhone messages={sms} onClose={() => setSmsOpen(false)} />}
+      {smsOpen && <SmsPhone messages={sms} me={cloud?.profile} onClose={() => setSmsOpen(false)} />}
       {demoStep !== null && (
         <div className="fixed bottom-4 left-4 z-50 w-[min(480px,92vw)] rounded-2xl border border-violet-200 bg-white p-4 shadow-2xl">
           <div className="flex items-center justify-between text-xs text-violet-600"><span className="font-semibold uppercase tracking-wide">Guided demo</span><button onClick={() => setDemoStep(null)} className="text-slate-400 hover:text-slate-700">End ×</button></div>
@@ -550,167 +404,6 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Kpi({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone: "red" | "orange" | "amber" | "blue" | "green" }) {
-  const c = { red: "text-red-600", orange: "text-orange-600", amber: "text-amber-700", blue: "text-blue-700", green: "text-emerald-700" }[tone];
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular ${c}`}>{value}</div>
-      {sub && <div className="text-xs text-slate-400">{sub}</div>}
-    </div>
-  );
-}
-function Pill({ risk }: { risk: Risk }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ${RISK_PILL[risk]}`}>{risk}</span>;
-}
-function Empty({ text }: { text: string }) {
-  return <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">{text}</div>;
-}
-function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][]; empty: string }) {
-  if (!rows.length) return <Empty text={empty} />;
-  return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-slate-500">{head.map((h, i) => <th key={i} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-slate-100">{r.map((c, j) => <td key={j} className="px-4 py-2.5">{c}</td>)}</tr>)}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function Drawer({ onClose, ds, whatIf, autoExplain, status: s, allStatus, forecast, transfers, purchase, outbreak, onApprove }: {
-  onClose: () => void; ds: Dataset; whatIf: string; autoExplain: boolean; status: StockStatus; allStatus: StockStatus[];
-  forecast: Analysis["forecasts"][string]; transfers: TransferProposal[]; purchase: Analysis["procurement"][number] | null;
-  outbreak: string | null; onApprove: (t: TransferProposal) => void;
-}) {
-  const f = ds.facilities.find((x) => x.id === s.facilityId)!;
-  const m = ds.medicines.find((x) => x.id === s.medicineId)!;
-  const name = (id: string) => ds.facilities.find((x) => x.id === id)!.name;
-  const [explain, setExplain] = useState<{ text: string; source: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function askAI() {
-    setLoading(true);
-    const ctx: ExplainContext = {
-      today: ds.today, facility: f.name, medicine: m.name, essential: m.essential, leadTimeDays: m.leadTimeDays,
-      onHand: s.onHand, inTransit: s.inTransit, avgDailyUse: s.avgDaily, trendPerWeekPct: forecast.trendPerWeek,
-      daysOfStock: s.daysOfStock, stockoutDate: s.stockoutDate, risk: s.risk,
-      chanceOfStockoutWithin7Days: s.pStockout7 !== undefined ? pct(s.pStockout7) : null,
-      chanceOfStockoutBeforeNewOrderArrives: s.pStockoutLead !== undefined ? pct(s.pStockoutLead) : null,
-      pessimisticDaysOfStock: s.daysP10 ?? null,
-      forecastMethod: forecast.method, forecastBacktestError: `${Math.round(forecast.wape * 100)}%`,
-      coldChain: m.coldChain, facilityHasFridge: f.coldStorage, outbreakSignal: outbreak,
-      unitsExpiringUnused: s.expiringUnits, nextExpiry: s.nextExpiry,
-      otherFacilities: allStatus.filter((o) => o.medicineId === m.id && o.facilityId !== f.id && !o.notStocked)
-        .map((o) => ({ name: name(o.facilityId), onHand: o.onHand, daysOfStock: o.daysOfStock, unitsExpiringUnused: o.expiringUnits })),
-      proposedTransfers: transfers.map((t) => ({ from: name(t.fromFacilityId), to: name(t.toFacilityId), quantity: t.quantity, distanceKm: t.distanceKm, daysOfStockBefore: t.daysOfStockBefore, daysOfStockAfter: t.daysOfStockAfter, wasteAvoidedUnits: t.wasteAvoidedUnits })),
-      purchaseRecommendation: purchase ? { quantity: purchase.quantity, orderBy: purchase.orderBy, cost: purchase.cost } : null,
-      whatIfDemandMultiplier: 1,
-    };
-    try {
-      const { data } = await aiPost<{ source?: string }>("/api/explain", { ...ctx, whatIf }, (d) => d.source === "gemini");
-      setExplain(data as never);
-    } finally { setLoading(false); }
-  }
-  useEffect(() => { setExplain(null); }, [s.facilityId, s.medicineId, ds.today, whatIf]);
-  useEffect(() => { if (autoExplain && !explain && !loading) void askAI(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [autoExplain, s.facilityId, s.medicineId]);
-
-  return (
-    <div className="fixed inset-0 z-20 flex justify-end bg-slate-900/30" onClick={onClose}>
-      <aside className="h-full w-full max-w-2xl overflow-y-auto bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-xs text-slate-500">{f.name}{f.coldStorage ? " · ❄ fridge" : " · no fridge"}</div>
-            <h2 className="text-xl font-semibold">{m.name}{m.coldChain && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 align-middle text-xs font-medium text-sky-700">❄ 2–8 °C</span>}</h2>
-          </div>
-          <div className="flex items-center gap-3"><Pill risk={s.risk} /><button onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-slate-700">×</button></div>
-        </div>
-
-        {outbreak && <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-800">⚠ {outbreak}</div>}
-
-        <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-          <Stat label="On hand" value={s.onHand} sub={s.inTransit ? `+${s.inTransit} in transit` : undefined} />
-          <Stat label="Use / day" value={s.avgDaily} sub={`${forecast.trendPerWeek > 0 ? "+" : ""}${forecast.trendPerWeek}% /wk`} />
-          <Stat label="Days left" value={s.daysOfStock >= 365 ? "365+" : s.daysOfStock} sub={s.daysP10 !== undefined ? `range ${s.daysP10}–${days(s.daysP90!)}` : undefined} />
-          <Stat label="Lead time" value={`${m.leadTimeDays}d`} sub={s.expiringUnits ? `${s.expiringUnits} expire unused` : undefined} />
-        </div>
-        {s.pStockout7 !== undefined && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Prob label="Chance of running out within 7 days" p={s.pStockout7} />
-            <Prob label={`Chance of running out before a new order arrives (${m.leadTimeDays}d)`} p={s.pStockoutLead!} />
-          </div>
-        )}
-
-        <div className="mt-4">
-          <ForecastChart history={ds.history[f.id][m.id]} forecast={forecast} status={s} today={ds.today} leadTimeDays={m.leadTimeDays} />
-          <p className="text-[11px] text-slate-400">Model: <b>{forecast.method}</b>, chosen by back-test · error on 4 unseen weeks {Math.round(forecast.wape * 100)}% (naive {Math.round(forecast.baselineWape * 100)}%) · Days-left range = 10th–90th percentile of 300 simulated futures</p>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-blue-900">✦ AI decision intelligence</h3>
-            {!explain && <button onClick={askAI} disabled={loading} className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60">{loading ? "Analysing…" : "Explain this risk"}</button>}
-          </div>
-          {loading && !explain && <p className="mt-2 animate-pulse text-sm text-blue-800">Reading the engine&apos;s numbers…</p>}
-          {explain && (
-            <>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{explain.text}</p>
-              <p className="mt-2 text-[11px] text-slate-400">{explain.source === "gemini" ? "Written by Gemini from the engine's computed figures" : "Template explanation (Gemini not configured)"}</p>
-            </>
-          )}
-        </div>
-
-        {transfers.length > 0 && (
-          <div className="mt-4">
-            <h3 className="mb-2 text-sm font-semibold">Transfer proposals</h3>
-            {transfers.map((t) => (
-              <div key={t.id} className="mb-2 flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
-                <div>
-                  <b>{t.quantity} units</b> {name(t.fromFacilityId)} → {name(t.toFacilityId)}{t.coldChain ? " ❄" : ""}
-                  <div className="text-xs text-slate-500">{t.distanceKm} km · cover {t.daysOfStockBefore}d → {days(t.daysOfStockAfter)}d{t.wasteAvoidedUnits ? ` · ${t.wasteAvoidedUnits} units saved from expiry` : ""}{t.donorSafeProb !== undefined ? ` · donor safe ${pct(t.donorSafeProb)}` : ""}</div>
-                </div>
-                <button onClick={() => onApprove(t)} className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700">Approve</button>
-              </div>
-            ))}
-          </div>
-        )}
-        {purchase && <p className="mt-3 text-sm text-slate-600">Purchase recommendation: <b>{purchase.quantity} units</b> by <b>{purchase.orderBy}</b> ({money(purchase.cost)}).</p>}
-
-        <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold">{m.name} across the network</h3>
-          <div className="grid grid-cols-3 gap-2">
-            {allStatus.filter((o) => o.medicineId === m.id).map((o) => (
-              <div key={o.facilityId} className={`rounded-lg p-2 text-xs ${o.facilityId === f.id ? "ring-2 ring-blue-500" : ""} ${o.notStocked ? "bg-slate-50 text-slate-400" : RISK_STYLE[o.risk]}`}>
-                <div className="truncate font-medium">{name(o.facilityId)}</div>
-                <div className="tabular">{o.notStocked ? "not stocked (no fridge)" : `${o.onHand} units · ${days(o.daysOfStock)}d`}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="rounded-lg bg-slate-50 p-2">
-      <div className="text-[11px] text-slate-500">{label}</div>
-      <div className="text-lg font-semibold tabular">{value}</div>
-      {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
-    </div>
-  );
-}
-function Prob({ label, p }: { label: string; p: number }) {
-  const tone = p >= 0.5 ? "bg-red-500" : p >= 0.2 ? "bg-orange-400" : p >= 0.05 ? "bg-amber-400" : "bg-emerald-500";
-  return (
-    <div className="rounded-lg border border-slate-200 p-2.5">
-      <div className="flex items-baseline justify-between"><span className="text-[11px] text-slate-500">{label}</span><span className="text-lg font-semibold tabular">{pct(p)}</span></div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-100"><div className={`h-full ${tone}`} style={{ width: `${Math.max(2, p * 100)}%` }} /></div>
     </div>
   );
 }

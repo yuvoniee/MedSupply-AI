@@ -100,3 +100,23 @@ Press **▶ Demo** for a guided walkthrough, or follow these steps:
 ## Data
 
 Simulated, deterministic (seed 42): 6 facilities, 15 medicines, 180 days of daily consumption with weekday patterns, drift and seasonality, plus planted scenarios (the brief's A/B example, a rural insulin shortage, a flu wave, a maternal-health shortage with no surplus anywhere, slow-moving stock about to expire). Medicines are common essential medicines; one health centre has no fridge and does not stock cold-chain items.
+
+## Tested on real data
+
+`npm run backtest:real` replays the forecaster on public pharmacy sales (Kaggle "Pharma sales data": 2,106 days, 8 drug groups, 2014–2019). Over 52 forecast dates, each predicting 28 unseen days:
+
+| | Result |
+|---|---|
+| Forecast error (WAPE) | **48.9%** vs 58.8% seasonal-naive (16.8% lower) |
+| 80% forecast range contained the real value | 79.7% of days (well calibrated) |
+| Stock-out days at equal stock vs a fixed rule of thumb | 21–48% fewer |
+
+Full numbers: `data/real/backtest-results.json`.
+
+## SMS alerts (English / Hindi)
+
+Stock-out and outbreak alerts go by SMS through Twilio to each facility's pharmacists and to managers, in each person's chosen language. Staff set their number in **📱 Alerts → ⚙**. Phone numbers are only read on the server. Each alert is sent once per day even with many dashboards open. Add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` to `.env.local`; without them the panel shows a preview only.
+
+## Works offline
+
+The app installs as a PWA. With no connection, pharmacists keep working on the last synced copy; changes wait in a queue ("Offline · 1 change waiting") and are merged with other people's changes when the connection returns.

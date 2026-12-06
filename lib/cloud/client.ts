@@ -7,12 +7,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null;
+export const supabase: SupabaseClient | null = url && key ? createClient(url, key, { global: { fetch: (...a: Parameters<typeof fetch>) => fetch(...a) } }) : null; // resolve fetch per call (lets the app detect and survive going offline)
 export const cloudEnabled = !!supabase;
 
 export interface Profile {
   id: string; email: string; full_name: string | null;
   role: "manager" | "pharmacist"; facility_id: string | null; approved: boolean;
+  phone?: string | null; sms_lang?: "en" | "hi";
 }
 
 /** Authorization header for our own API routes (they require a signed-in user in cloud mode). */
