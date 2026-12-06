@@ -44,7 +44,7 @@ const pct = (p?: number) => (p === undefined ? "—" : `${Math.round(p * 100)}%`
 const days = (d: number) => (d >= 90 ? "90+" : String(d));
 
 type Tab = "overview" | "transfers" | "procurement" | "expiry" | "impact" | "accuracy" | "log";
-interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" | "undo" | "import" }
+interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" | "undo" | "import" | "reset" }
 
 export default function Home() {
   return <AuthGate>{(user) => <Dashboard cloud={user} />}</AuthGate>;
@@ -185,7 +185,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   }
   function reset() {
     setUndo([]); setPendingAI(null);
-    setDs(INITIAL); setMult(1); setOverrides({}); setRejected([]); setLog([]); setSelected(null); setImpact(null);
+    setDs(INITIAL); setMult(1); setOverrides({}); setRejected([]); setLog(cloud ? [{ at: INITIAL.today, text: "Network reset to the starting data", kind: "reset" }] : []); setSelected(null); setImpact(null);
     setPrevented({ stockouts: 0, wasteUnits: 0, wasteValue: 0 }); setSms([]); setSmsUnread(0); notified.current.clear(); setDemoStep(null);
     localStorage.removeItem(store);
   }
