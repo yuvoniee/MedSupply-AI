@@ -352,7 +352,7 @@ function Drawer({ onClose, ds, mult, status: s, allStatus, forecast, transfers, 
           {explain && (
             <>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{explain.text}</p>
-              <p className="mt-2 text-[11px] text-slate-400">{explain.source === "claude" ? "Written by Claude from the engine's computed figures" : "Template explanation (Claude not configured)"}</p>
+              <p className="mt-2 text-[11px] text-slate-400">{explain.source === "gemini" ? "Written by Gemini from the engine's computed figures" : "Template explanation (Gemini not configured)"}</p>
             </>
           )}
         </div>

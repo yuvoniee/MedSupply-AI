@@ -1,12 +1,14 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
 
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+
 /**
- * The engine does all the maths; Claude only turns the computed facts into
- * a short explanation for a pharmacist or supply manager. If no Claude
- * credentials are configured the route returns a template explanation, so
- * the demo still works offline.
+ * The engine does all the maths; Gemini only turns the computed facts into
+ * a short explanation for a pharmacist or supply manager. If GEMINI_API_KEY
+ * is not set (or the call fails) the route returns a template explanation,
+ * so the demo still works offline.
  */
 export interface ExplainContext {
   today: string;
@@ -59,25 +61,19 @@ function fallback(c: ExplainContext): string {
 
 export async function POST(req: Request) {
   const ctx = (await req.json()) as ExplainContext;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return Response.json({ text: fallback(ctx), source: "template" });
   try {
-    const client = new Anthropic();
-    const response = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 2000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low" },
-      system: SYSTEM,
-      messages: [{ role: "user", content: `Platform facts (JSON):\n${JSON.stringify(ctx, null, 2)}` }],
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: `Platform facts (JSON):\n${JSON.stringify(ctx, null, 2)}`,
+      config: { systemInstruction: SYSTEM, maxOutputTokens: 2000, temperature: 0.3 },
     });
-    if (response.stop_reason === "refusal") return Response.json({ text: fallback(ctx), source: "template" });
-    const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
-    return Response.json({ text: text || fallback(ctx), source: text ? "claude" : "template" });
+    const text = response.text?.trim();
+    return Response.json({ text: text || fallback(ctx), source: text ? "gemini" : "template" });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) console.warn("explain: no valid Claude credentials, using template");
-    else if (error instanceof Anthropic.RateLimitError) console.warn("explain: rate limited, using template");
-    else if (error instanceof Anthropic.APIError) console.warn(`explain: API error ${error.status}`, error.message);
-    else console.warn("explain:", (error as Error).message);
+    console.warn("explain: Gemini call failed, using template:", (error as Error).message);
     return Response.json({ text: fallback(ctx), source: "template" });
   }
 }

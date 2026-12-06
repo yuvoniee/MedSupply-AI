@@ -12,5 +12,5 @@ AI-powered medicine supply intelligence: predicts stock-outs, flags expiry waste
 - Risk heatmap (facility × medicine), demand what-if slider, simulate +1/+7 days
 - Detail drawer: forecast chart with 80% band and projected stock, network view, AI explanation
 - Tabs: transfer approvals, procurement orders (arrive after lead time), expiry watch, decision log
-- AI explanations: `/api/explain` calls Claude (`claude-opus-5-5`) with the engine's computed facts.
-  Set up credentials with `ant auth login` (or set `ANTHROPIC_API_KEY` in `.env.local`); without them a template explanation is shown.
+- AI explanations: `/api/explain` calls Google Gemini with the engine's computed facts.
+  Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` (free key at https://aistudio.google.com/apikey). Optional `GEMINI_MODEL`. Without a key a template explanation is shown.
