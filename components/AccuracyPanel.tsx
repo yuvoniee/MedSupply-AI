@@ -28,15 +28,17 @@ export default function AccuracyPanel({ ds, a }: { ds: Dataset; a: Analysis }) {
         <Card big={pct(s.baselineWape)} label="error of a naive 'same as last week' forecast" tone="text-slate-500" />
         <Card big={`${better}%`} label="more accurate than the naive baseline" tone="text-emerald-700" />
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-        <b className="text-slate-800">How this is measured.</b> For each of the {ds.facilities.length * ds.medicines.length} facility × medicine series, four methods compete:
+      <details className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600">
+        <summary className="cursor-pointer select-none list-none font-medium text-blue-700 hover:text-blue-800">ⓘ How this is measured</summary>
+        <div className="mt-2"> For each of the {ds.facilities.length * ds.medicines.length} facility × medicine series, four methods compete:
         seasonal naive, weekday-adjusted moving average, damped-trend smoothing and Holt-Winters. The winner is <i>chosen</i> on the 4 weeks before the
         test window, then <i>scored</i> on the last {BACKTEST_DAYS} days it never saw, so the reported error is not flattered by the selection.
         The chosen model&apos;s measured error also sets the forecast band and the noise in the stock-out probability simulation.
         <div className="mt-2 flex flex-wrap gap-2">
           {Object.entries(s.methodCounts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <span key={k} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs">{k}: <b>{v}</b></span>)}
         </div>
-      </div>
+        </div>
+      </details>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3 font-medium">Medicine</th><th className="px-3 text-right font-medium">MedSupply error</th><th className="px-3 text-right font-medium">Naive error</th><th className="px-3 font-medium">Improvement</th><th className="px-3 font-medium">Models chosen</th></tr></thead>

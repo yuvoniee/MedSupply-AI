@@ -300,8 +300,8 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
       {cloud && sync.state === "loading" && <div className="fixed inset-0 z-50 grid place-items-center bg-white text-sm text-slate-500">Loading the live network…</div>}
 
       {!isPharmacist && (
-        <div className="fixed bottom-4 left-1/2 z-20 flex max-w-[95vw] overflow-x-auto whitespace-nowrap -translate-x-1/2 items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-1.5 text-sm shadow-lg backdrop-blur">
-          <button onClick={() => setDemoBar((o) => !o)} className="rounded-lg px-2 py-1 font-medium text-slate-600 hover:bg-slate-50" title="Simulation and demo controls">⚙ Demo controls {demoBar ? "‹" : "›"}</button>
+        <div className="fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] overflow-x-auto whitespace-nowrap items-center gap-2 rounded-full border border-slate-200 bg-white/95 p-1 text-sm opacity-80 shadow-lg backdrop-blur hover:opacity-100">
+          <button onClick={() => setDemoBar((o) => !o)} aria-label="Demo controls" title={demoBar ? "Hide demo controls" : "Demo controls: simulate days, what-if, guided demo"} className="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800">{demoBar ? "×" : "⚙"}</button>
           {demoBar && <>
             <label className="flex items-center gap-2 px-1" title="What-if: scale all future demand, e.g. an outbreak">
               <span className="text-slate-500">What-if</span>

@@ -12,13 +12,15 @@ export default function TransfersTab({ ctx }: { ctx: DashCtx }) {
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         <div className="space-y-3">
           {a.plannerComparison && (
-            <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
-              <b className="text-slate-800">Network optimiser</b> (linear programme): maximises priority-weighted shortage covered plus stock rescued from expiry, minus distance, subject to donor safety stock, cold chain (fridge at both ends, ≤60 km) and use-before-expiry.
+            <details className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+              <summary className="cursor-pointer select-none list-none font-medium text-blue-700 hover:text-blue-800">ⓘ How transfers are chosen</summary>
+              <div className="mt-2"><b className="text-slate-800">Network optimiser</b> (linear programme): maximises priority-weighted shortage covered plus stock rescued from expiry, minus distance, subject to donor safety stock, cold chain (fridge at both ends, ≤60 km) and use-before-expiry.
               {" "}It covers <b>{Math.round(a.plannerComparison.optimal.priorityCoverage * 100)}%</b> of priority-weighted need
               {a.plannerComparison.optimal.priorityCoverage > a.plannerComparison.greedy.priorityCoverage + 0.005 || a.plannerComparison.optimal.wasteAvoidedValue > a.plannerComparison.greedy.wasteAvoidedValue
                 ? <> vs <b>{Math.round(a.plannerComparison.greedy.priorityCoverage * 100)}%</b> for first-come matching, and rescues {money(a.plannerComparison.optimal.wasteAvoidedValue)} vs {money(a.plannerComparison.greedy.wasteAvoidedValue)} from expiry.</>
                 : <>; in this scenario simple first-come matching happens to reach the same plan.</>}
-            </div>
+              </div>
+            </details>
           )}
           {runs.length ? runs.map((r) => (
             <div key={r.id} onMouseEnter={() => setHighlightRun(r.id)} onMouseLeave={() => setHighlightRun(null)}

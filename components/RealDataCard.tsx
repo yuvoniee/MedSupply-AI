@@ -4,8 +4,9 @@ import real from "@/data/real/backtest-results.json";
 export default function RealDataCard() {
   const o = real.overall, p = (x: number) => `${(x * 100).toFixed(1)}%`;
   return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-700">
-      <b className="text-slate-900">Tested on real data.</b> {real.dataset}, {real.period.from} to {real.period.to} ({real.period.days.toLocaleString()} days).
+    <details className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-slate-700">
+      <summary className="cursor-pointer select-none list-none"><b className="text-slate-900">✓ Tested on real pharmacy data:</b> {Math.round(o.improvementVsNaive * 100)}% lower forecast error than naive. <span className="text-emerald-700">Details</span></summary>
+      <div className="mt-2">{real.dataset}, {real.period.from} to {real.period.to} ({real.period.days.toLocaleString()} days).
       Across {real.evaluated.origins} forecast dates, each predicting {real.evaluated.horizonDays} unseen days:
       <ul className="mt-2 list-disc space-y-0.5 pl-5">
         <li>Forecast error {p(o.wape)} vs {p(o.naiveWape)} for seasonal-naive: <b>{Math.round(o.improvementVsNaive * 100)}% lower</b>.</li>
@@ -13,6 +14,7 @@ export default function RealDataCard() {
         <li>Holding the same stock as a fixed rule of thumb, MedSupply&apos;s reorder levels had fewer stock-out days.</li>
       </ul>
       <p className="mt-2 text-xs text-slate-500">Reproduce: <code>npm run backtest:real</code></p>
-    </div>
+      </div>
+    </details>
   );
 }
