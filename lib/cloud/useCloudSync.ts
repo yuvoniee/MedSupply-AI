@@ -88,12 +88,17 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     if (!enabled) return;
     const db = supabase!;
     let ch: RealtimeChannel | null = null;
+    let cancelled = false;
     (async () => {
       try {
         await pull(true);
         const { data } = await db.from("audit_log").select("id, at, actor, kind, message, facility_ids").order("at", { ascending: false }).limit(100);
         setAudit((data ?? []) as AuditEntry[]);
-      } catch (e) { setState("error"); setNotice((e as Error).message); return; }
+      } catch (e) { if (!cancelled) { setState("error"); setNotice((e as Error).message); } return; }
+      if (cancelled) return;
+      // a channel left over from a previous mount (React dev runs effects twice) cannot take new listeners
+      for (const old of db.getChannels().filter((c) => c.topic === "realtime:network")) await db.removeChannel(old);
+      if (cancelled) return;
       ch = db.channel("network", { config: { presence: { key: profile!.id } } })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "network_meta" }, (p) => {
           if ((p.new as { version: number }).version > version.current && !inflight.current) void pull().catch(() => setState("error"));
@@ -113,7 +118,7 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     })();
     const onFocus = () => void pull().catch(() => setState("offline")); // catch up after sleep / lost connection
     window.addEventListener("focus", onFocus);
-    return () => { window.removeEventListener("focus", onFocus); if (ch) void db.removeChannel(ch); };
+    return () => { cancelled = true; window.removeEventListener("focus", onFocus); if (ch) void db.removeChannel(ch); };
   }, [enabled, profile, pull]);
 
   // push local changes
