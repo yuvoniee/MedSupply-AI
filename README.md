@@ -1,16 +1,80 @@
 # MedSupply AI
 
-AI-powered medicine supply intelligence: predicts stock-outs, flags expiry waste, proposes inter-facility transfers and purchase orders.
+**Predict medicine shortages before they happen, rescue stock before it expires, and move it to where patients need it, with a person approving every move.**
 
-## Day 1 – data + engine
-- `lib/generate.ts`: deterministic simulated network (6 facilities × 15 medicines × 180 days) with planted scenarios
-- `lib/engine.ts`: forecasting (damped Holt + weekday seasonality), FEFO stock simulation, redistribution matcher, (s,S) procurement
-- `node scripts/generate.ts` then `node scripts/analyse.ts [demandMultiplier]` (Node 22.6+ runs `.ts` directly)
+MedSupply AI is a supply-intelligence platform for a network of healthcare facilities. It forecasts demand for every medicine at every site, turns that into stock-out *probabilities*, plans transfers and purchases across the whole network, explains each decision in plain English, and measures its own impact against business as usual.
 
-## Day 2 – dashboard
-- `npm run dev` → http://localhost:3000
-- Risk heatmap (facility × medicine), demand what-if slider, simulate +1/+7 days
-- Detail drawer: forecast chart with 80% band and projected stock, network view, AI explanation
-- Tabs: transfer approvals, procurement orders (arrive after lead time), expiry watch, decision log
-- AI explanations: `/api/explain` calls Google Gemini with the engine's computed facts.
-  Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` (free key at https://aistudio.google.com/apikey). Optional `GEMINI_MODEL`. Without a key a template explanation is shown.
+## Run it
+
+```bash
+npm install
+cp .env.example .env.local   # then set GEMINI_API_KEY (free at https://aistudio.google.com/apikey)
+npm run dev                  # http://localhost:3000
+```
+
+Without a Gemini key everything still works: explanations fall back to a template; the assistant and stock-card scan are disabled.
+
+## What it does
+
+| Brief | How MedSupply AI does it |
+|---|---|
+| **Predictive stock-out intelligence** | 4 forecasting models compete per facility × medicine; the winner is chosen by back-test. 300 Monte Carlo futures per item give *P(stock-out within 7 days)* and *P(stock-out before a new order could arrive)*. |
+| **Expiry intelligence** | Day-by-day earliest-expiry-first simulation finds exactly which units will expire unused, and recommends transfer, dispense-first or supplier return. |
+| **Smart redistribution** | A linear-programming optimiser matches surplus to shortage network-wide: priority-weighted (life-saving medicines first), near-expiry stock first, only what the receiver can use before expiry, donor keeps lead time + 30 days. **Cold chain**: fridge at both ends, ≤ 60 km. Transfers are grouped into **delivery runs** by vehicle capacity (van 40 crates, refrigerated van 8). |
+| **Procurement planning** | Reorder point = lead-time demand + safety stock sized from measured forecast error; order-up-to lead time + 30 days; counts stock already in transit. |
+| **AI decision intelligence** | Gemini explains each risk from the engine's computed facts (it never invents numbers). A tool-using **assistant** answers questions and runs what-if scenarios on the live dashboard. |
+| **Authorised personnel** | Nothing moves without approval. Printable transfer orders with batch numbers, cold-chain instructions and signature lines. Full decision log. |
+
+### Beyond the brief
+- **Outbreak early warning**: flags medicines whose use jumps > 35 % and > 3σ above normal; two nearby facilities rising together = possible local outbreak (e.g. influenza → Oseltamivir).
+- **Paper stock cards**: photograph a handwritten stock card; Gemini vision reads and matches it to the catalogue; a person reviews and confirms. Works for clinics with no digital system.
+- **SMS alerts** (simulated) to pharmacists in charge and the district health officer.
+- **Measured impact**: replays 30 days twice with identical demand: reorder-when-empty versus following MedSupply AI.
+- **What-if scenarios** network-wide or per facility/medicine, and a day-by-day simulator.
+
+## Measured on the simulated network (seed 42)
+
+| Next 30 days | Business as usual | MedSupply AI |
+|---|---|---|
+| Facility-days in stock-out | 110 | **15** (−86 %) |
+| Doses not available to patients | 572 | **22** (−96 %) |
+| Value of medicine expired | ₹2,882 | **₹1,662** (−42 %) |
+| Emergency orders after stock-out | 20 | **0** |
+
+Forecast error (WAPE) on 4 unseen weeks: **19.6 %** vs **25.7 %** for a naive "same as last week" forecast (**24 % more accurate**). The model is *selected* on an earlier window and *scored* on a later one, so the figure is not flattered by the selection.
+
+> These figures come from simulated data, as the brief allows. Re-run them in the **Impact** and **Forecast accuracy** tabs; they change with what-if scenarios and the simulated date.
+
+## Architecture
+
+```
+lib/forecast.ts   4 forecasting models + honest two-stage back-test
+lib/engine.ts     FEFO stock simulation with arrivals, Monte Carlo, LP optimiser, procurement
+lib/routes.ts     delivery-run grouping (vehicle capacity, nearest-neighbour)
+lib/outbreak.ts   early-warning detector
+lib/impact.ts     counterfactual 30-day comparison
+lib/actions.ts    simulator, transfers, purchase orders, stock counts
+lib/agentTools.ts tools the Gemini assistant calls (executed against live dashboard state)
+app/api/explain   Gemini: plain-English explanation from computed facts
+app/api/agent     Gemini: function-calling assistant
+app/api/scan      Gemini vision: stock card → structured rows (JSON schema)
+```
+
+All maths runs in TypeScript in the browser (about 200 ms for a full analysis with Monte Carlo); Gemini only reads and writes language. `npm run check` prints the engine's output in the terminal.
+
+## 3-minute demo script
+
+Press **▶ Demo** for a guided walkthrough, or follow these steps:
+1. **Overview**: red cells; City General runs out of Amoxicillin in 3 days; flu cluster pulsing on the map.
+2. Click the cell: **100 % chance** of running out this week, forecast band, model chosen by back-test.
+3. **Explain this risk**: Gemini's plain-English recommendation.
+4. **Redistribution**: optimiser, cold-chain van to Hilltop, delivery runs on the map. **Approve run**, then **🖨 Transfer order**.
+5. **📱 Alerts**: SMS to the pharmacist and the district health officer about the flu cluster.
+6. **✦ Ask AI**: "What happens if flu cases double at Greenfield next week?" The dashboard updates live.
+7. **📷 Scan stock card**: use the sample handwritten card and confirm.
+8. **Impact**: run the 30-day comparison (the headline slide).
+9. **Forecast accuracy**: proof it beats the baseline.
+
+## Data
+
+Simulated, deterministic (seed 42): 6 facilities, 15 medicines, 180 days of daily consumption with weekday patterns, drift and seasonality, plus planted scenarios (the brief's A/B example, a rural insulin shortage, a flu wave, a maternal-health shortage with no surplus anywhere, slow-moving stock about to expire). Medicines are common essential medicines; one health centre has no fridge and does not stock cold-chain items.
