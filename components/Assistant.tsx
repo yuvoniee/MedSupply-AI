@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Content, Part } from "@google/genai";
+import { aiPost } from "@/lib/aiCache.ts";
 import { executeTool, type AgentWorld } from "@/lib/agentTools.ts";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -10,7 +11,7 @@ const TOOL_LABEL: Record<string, string> = {
   run_what_if: "Ran what-if scenario",
   clear_what_if: "Cleared scenario",
   list_transfers: "Checked transfer plan",
-  approve_transfer: "Approved transfer",
+  approve_transfer: "Asked you to confirm a transfer",
   list_purchase_orders: "Checked purchase orders",
   get_outbreak_alerts: "Checked outbreak signals",
 };
@@ -46,9 +47,9 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
     let convo: Content[] = [...contents, { role: "user", parts: [{ text }] }];
     try {
       for (let step = 0; step < 8; step++) {
-        const res = await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: convo }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Assistant unavailable");
+        const { ok, data, fromCache } = await aiPost<{ content?: Content; error?: string }>("/api/agent", { contents: convo }, (d) => !!d.content);
+        if (fromCache) setBubbles((b) => [...b, { role: "tool", text: "Gemini unreachable: using saved answer" }]);
+        if (!ok || !data.content) throw new Error(data.error ?? "Assistant unavailable");
         const content = data.content as Content;
         convo = [...convo, content];
         const parts: Part[] = content.parts ?? [];
@@ -78,7 +79,7 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
   }
 
   return (
-    <aside className="fixed bottom-4 right-4 z-30 flex h-[min(620px,80vh)] w-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <aside className="fixed inset-x-2 bottom-2 z-30 flex h-[min(620px,85vh)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
       <div className="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-3 text-white">
         <div>
           <div className="text-sm font-semibold">Supply assistant</div>

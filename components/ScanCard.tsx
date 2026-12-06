@@ -1,4 +1,5 @@
 "use client";
+import { aiPost } from "@/lib/aiCache.ts";
 import { useState } from "react";
 import type { Dataset } from "@/lib/types.ts";
 import type { ScanResult, ScanRow } from "@/app/api/scan/route.ts";
@@ -37,12 +38,8 @@ export default function ScanCard({ ds, onApply, onClose }: {
     setBusy(true); setError(null); setResult(null);
     setPreview(URL.createObjectURL(blob));
     try {
-      const res = await fetch("/api/scan", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: await toBase64(blob), mimeType: blob.type || "image/png", medicines: ds.medicines.map((m) => ({ id: m.id, name: m.name })), facilities: ds.facilities.map((f) => f.name) }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Scan failed");
+      const { ok, data } = await aiPost<ScanResult & { error?: string }>("/api/scan", { image: await toBase64(blob), mimeType: blob.type || "image/png", medicines: ds.medicines.map((m) => ({ id: m.id, name: m.name })), facilities: ds.facilities.map((f) => f.name) }, (d) => Array.isArray(d.rows));
+      if (!ok) throw new Error(data.error ?? "Scan failed");
       setResult(data); setRows(data.rows);
       const match = ds.facilities.find((f) => data.facility && f.name.toLowerCase().includes(String(data.facility).toLowerCase().split(" ")[0]));
       if (match) setFacilityId(match.id);

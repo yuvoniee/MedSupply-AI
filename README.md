@@ -32,6 +32,13 @@ Without a Gemini key everything still works: explanations fall back to a templat
 - **Measured impact**: replays 30 days twice with identical demand: reorder-when-empty versus following MedSupply AI.
 - **What-if scenarios** network-wide or per facility/medicine, and a day-by-day simulator.
 
+## Built for real use
+
+- **A person approves every AI action.** When the assistant proposes a transfer, a confirmation card appears and nothing moves until someone clicks Approve. Every action can be undone (↶ Undo, last 15 steps).
+- **Import from a spreadsheet.** Upload a stock count saved from Excel as CSV. Column names are flexible and dates can be DD/MM/YYYY or MM/YYYY. Unknown names and cold-chain items at a facility with no fridge are flagged before import. A template and a current-stock export are included.
+- **A view for each pharmacist, built for a phone.** Choose a facility under "View as" to see a plain-language list of what to do today, stock on the way, and every medicine at a glance.
+- **Keeps working when Gemini fails.** Each successful Gemini answer is saved in the browser. If Gemini fails (rate limit, no Wi-Fi), the same question gets the saved answer. Run through the demo once on the presenting machine to fill the cache.
+
 ## Measured on the simulated network (seed 42)
 
 | Next 30 days | Business as usual | MedSupply AI |

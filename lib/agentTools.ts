@@ -44,7 +44,7 @@ export const TOOL_DECLARATIONS = [
   },
   {
     name: "approve_transfer",
-    description: "Approve a transfer proposal by id (e.g. T001). Only call this when the user has explicitly asked to approve that specific transfer in their latest message.",
+    description: "Ask the user to approve a transfer proposal by id (e.g. T001). This only shows a confirmation card on screen; the transfer is NOT approved until a person clicks Approve. Use it when the user asks to approve a transfer.",
     parametersJsonSchema: { type: "object", properties: { transfer_id: { type: "string" } }, required: ["transfer_id"] },
   },
   {
@@ -64,7 +64,7 @@ export interface AgentWorld {
   analysis: Analysis;
   opts: EngineOptions;
   setOverrides: (o: Record<string, number>) => void;
-  approve: (t: TransferProposal) => void;
+  requestApproval: (t: TransferProposal) => void;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -162,8 +162,8 @@ export function executeTool(name: string, args: Record<string, unknown>, w: Agen
     case "approve_transfer": {
       const t = a.transfers.find((x) => x.id.toLowerCase() === String(args.transfer_id).toLowerCase());
       if (!t) return { error: `No open transfer ${args.transfer_id}`, open: a.transfers.map((x) => x.id) };
-      w.approve(t);
-      return { approved: transferRow(t), note: "Recorded in the decision log; stock is now in transit." };
+      w.requestApproval(t);
+      return { status: "awaiting_confirmation", transfer: transferRow(t), note: "A confirmation card is now on screen. Tell the user to review it and click Approve; nothing has moved yet." };
     }
     case "list_purchase_orders": {
       const fs = fq ? matchFacility(ds, fq).map((f) => f.id) : null;

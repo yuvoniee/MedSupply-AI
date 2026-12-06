@@ -1,4 +1,5 @@
 "use client";
+import { aiPost } from "@/lib/aiCache.ts";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dataset from "@/data/dataset.json";
 import { analyse, type Analysis } from "@/lib/engine.ts";
@@ -16,6 +17,8 @@ import ScanCard from "@/components/ScanCard.tsx";
 import ImpactPanel, { type ImpactResult } from "@/components/ImpactPanel.tsx";
 import AccuracyPanel from "@/components/AccuracyPanel.tsx";
 import SmsPhone, { type Sms } from "@/components/SmsPhone.tsx";
+import ImportCsv from "@/components/ImportCsv.tsx";
+import FacilityView from "@/components/FacilityView.tsx";
 import type { ExplainContext } from "@/app/api/explain/route.ts";
 
 const INITIAL = dataset as Dataset;
@@ -38,7 +41,7 @@ const pct = (p?: number) => (p === undefined ? "—" : `${Math.round(p * 100)}%`
 const days = (d: number) => (d >= 90 ? "90+" : String(d));
 
 type Tab = "overview" | "transfers" | "procurement" | "expiry" | "impact" | "accuracy" | "log";
-interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" }
+interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" | "undo" | "import" }
 
 export default function Home() {
   const [ds, setDs] = useState<Dataset>(INITIAL);
@@ -61,19 +64,23 @@ export default function Home() {
   const [highlightRun, setHighlightRun] = useState<string | null>(null);
   const [autoExplain, setAutoExplain] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [undo, setUndo] = useState<{ label: string; ds: Dataset; rejected: string[]; prevented: typeof prevented; log: LogEntry[] }[]>([]);
+  const [pendingAI, setPendingAI] = useState<TransferProposal | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [facilityView, setFacilityView] = useState<string>(""); // "" = network manager view
   const notified = useRef(new Set<string>());
 
   // ── persistence ──
   useEffect(() => {
     try {
       const s = JSON.parse(localStorage.getItem(STORE) ?? "null");
-      if (s) { setDs(s.ds); setMult(s.mult); setOverrides(s.overrides); setRejected(s.rejected); setLog(s.log); setPrevented(s.prevented); }
+      if (s) { setDs(s.ds); setMult(s.mult); setOverrides(s.overrides); setRejected(s.rejected); setLog(s.log); setPrevented(s.prevented); setFacilityView(s.facilityView ?? ""); }
     } catch { /* ignore corrupt state */ }
     setHydrated(true);
   }, []);
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORE, JSON.stringify({ ds, mult, overrides, rejected, log, prevented }));
-  }, [hydrated, ds, mult, overrides, rejected, log, prevented]);
+    if (hydrated) localStorage.setItem(STORE, JSON.stringify({ ds, mult, overrides, rejected, log, prevented, facilityView }));
+  }, [hydrated, ds, mult, overrides, rejected, log, prevented, facilityView]);
 
   const dMult = useDeferredValue(mult);
   const a = useMemo(() => analyse(ds, { demandMultiplier: dMult, overrides, monteCarlo: true, comparePlanners: true }), [ds, dMult, overrides]);
@@ -118,7 +125,19 @@ export default function Home() {
   }, [a, hydrated, ds.today, transfers, procurement, F, M]);
 
   // ── actions ──
-  function approve(t: TransferProposal) {
+  /** Save the current state so the next action can be undone. */
+  function checkpoint(label: string) {
+    setUndo((u) => [...u.slice(-14), { label, ds, rejected, prevented, log }]);
+  }
+  function undoLast() {
+    const last = undo[undo.length - 1];
+    if (!last) return;
+    setDs(last.ds); setRejected(last.rejected); setPrevented(last.prevented);
+    setLog([{ at: last.ds.today, text: `Undid: ${last.label}`, kind: "undo" }, ...last.log]);
+    setUndo((u) => u.slice(0, -1));
+  }
+  function approve(t: TransferProposal, saveUndo = true) {
+    if (saveUndo) checkpoint(`approve ${t.id}`);
     setDs((d) => applyTransfer(d, t));
     setPrevented((p) => ({
       stockouts: p.stockouts + (t.daysOfStockBefore <= 7 && t.daysOfStockAfter > 7 ? 1 : 0),
@@ -128,25 +147,30 @@ export default function Home() {
     addLog("transfer", `Approved ${t.id}: ${t.quantity} × ${M[t.medicineId].name}, ${F[t.fromFacilityId].name} → ${F[t.toFacilityId].name}${t.coldChain ? " (cold chain)" : ""}`);
   }
   function approveRun(r: DeliveryRun) {
+    checkpoint(`approve run ${r.id}`);
     for (const id of r.stops.flatMap((s) => s.transferIds)) {
       const t = transfers.find((x) => x.id === id);
-      if (t) approve(t);
+      if (t) approve(t, false);
     }
   }
   function reject(t: TransferProposal) {
+    checkpoint(`reject ${t.id}`);
     setRejected((r) => [...r, tKey(t)]);
     addLog("reject", `Rejected ${t.id}: ${M[t.medicineId].name}, ${F[t.fromFacilityId].name} → ${F[t.toFacilityId].name}`);
   }
   function placeOrder(facilityId: string, medicineId: string, quantity: number) {
+    checkpoint(`order ${M[medicineId].name.split(" ")[0]}`);
     setDs((d) => applyPurchase(d, facilityId, medicineId, quantity));
     addLog("order", `Purchase order: ${quantity} × ${M[medicineId].name} for ${F[facilityId].name}, arriving in ${M[medicineId].leadTimeDays} days`);
   }
   function advance(n: number) {
+    checkpoint(`simulate ${n} day${n > 1 ? "s" : ""}`);
     const r = simulateDays(ds, n, (f, m) => mult * (overrides[`${f}:${m}`] ?? 1) * (overrides[`${f}:*`] ?? 1) * (overrides[`*:${m}`] ?? 1));
     setDs(r.ds);
     addLog("sim", `Simulated ${n} day${n > 1 ? "s" : ""} → ${r.ds.today}: ${r.stockoutDays} facility-days short, ${r.unmetUnits} doses unmet, ${r.expiredUnits} units expired.`);
   }
   function reset() {
+    setUndo([]); setPendingAI(null);
     setDs(INITIAL); setMult(1); setOverrides({}); setRejected([]); setLog([]); setSelected(null); setImpact(null);
     setPrevented({ stockouts: 0, wasteUnits: 0, wasteValue: 0 }); setSms([]); setSmsUnread(0); notified.current.clear(); setDemoStep(null);
     localStorage.removeItem(STORE);
@@ -163,12 +187,12 @@ export default function Home() {
   worldRef.current = {
     ds, analysis: view, opts: { demandMultiplier: mult, overrides },
     setOverrides: (o) => { setOverrides(o); addLog("ai", `Assistant applied what-if: ${JSON.stringify(o)}`); },
-    approve: (t) => { approve(t); addLog("ai", `Assistant approved ${t.id} at the user's request`); },
+    requestApproval: (t) => setPendingAI(t),
   };
 
   // ── guided demo ──
   const DEMO: { title: string; body: string; go: () => void }[] = [
-    { title: "1 · The problem", body: "Six facilities, fifteen medicines. Each cell shows days of stock left; red means it runs out within a week. City General runs out of Amoxicillin in 3 days, while Northside has stock that will expire unused.", go: () => { setTab("overview"); setSelected(null); setAssistantOpen(false); setScanOpen(false); } },
+    { title: "1 · The problem", body: "Six facilities, fifteen medicines. Each cell shows days of stock left; red means it runs out within a week. City General runs out of Amoxicillin in 3 days, while Northside has stock that will expire unused.", go: () => { setFacilityView(""); setTab("overview"); setSelected(null); setAssistantOpen(false); setScanOpen(false); } },
     { title: "2 · Probability, not guesswork", body: "300 simulated futures per medicine, sized from each model's measured error. The forecast picks the best of four models for this series, and the band shows the uncertainty.", go: () => { setTab("overview"); setAutoExplain(false); setSelected({ f: "F1", m: "M01" }); } },
     { title: "3 · Explained in plain English", body: "Gemini turns the engine's numbers into a recommendation a pharmacist can act on. It never invents figures: everything comes from the engine.", go: () => { setAutoExplain(true); setSelected({ f: "F1", m: "M01" }); } },
     { title: "4 · Network-wide redistribution", body: "An optimiser matches surplus to shortage across the whole network: near-expiry stock first, cold-chain items only between facilities with a fridge and within 60 km, then groups transfers into delivery runs by vehicle capacity.", go: () => { setSelected(null); setTab("transfers"); setHighlightRun(runs[0]?.id ?? null); } },
@@ -203,9 +227,15 @@ export default function Home() {
               <p className="text-xs text-slate-500">Medicine supply intelligence · {ds.facilities.length} facilities · {ds.medicines.length} medicines · today <span className="font-medium tabular text-slate-700">{ds.today}</span></p>
             </div>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <select value={facilityView} onChange={(e) => { setFacilityView(e.target.value); setTab("overview"); }} aria-label="View as"
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium">
+            <option value="">🏥 Network view (district manager)</option>
+            {ds.facilities.map((f) => <option key={f.id} value={f.id}>💊 {f.name} (pharmacist)</option>)}
+          </select>
+          <div className="ml-auto flex w-full items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>*]:shrink-0">
             <button onClick={() => { setAssistantOpen((o) => !o); setAssistantPrompt(null); }} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">✦ Ask AI</button>
             <button onClick={() => setScanOpen(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">📷 Scan stock card</button>
+            <button onClick={() => setImportOpen(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">⬆ Import CSV</button>
             <button onClick={() => { setSmsOpen((o) => !o); setSmsUnread(0); }} className="relative rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
               📱 Alerts{smsUnread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{smsUnread}</span>}
             </button>
@@ -217,6 +247,7 @@ export default function Home() {
             <button onClick={() => advance(1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">+1 day</button>
             <button onClick={() => advance(7)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">+7 days</button>
             <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700 hover:bg-violet-100">▶ Demo</button>
+            {undo.length > 0 && <button onClick={undoLast} title={`Undo: ${undo[undo.length - 1].label}`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">↶ Undo</button>}
             <button onClick={reset} className="px-1 text-sm text-slate-500 hover:text-slate-900">Reset</button>
           </div>
         </div>
@@ -227,7 +258,15 @@ export default function Home() {
         )}
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-5 px-6 py-5">
+      <main className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
+        {facilityView ? (
+          <FacilityView ds={ds} a={view} facilityId={facilityView}
+            onOpen={(m) => setSelected({ f: facilityView, m })}
+            onApprove={(t) => approve(t)}
+            onOrder={(p) => placeOrder(p.facilityId, p.medicineId, p.quantity)}
+            onScan={() => setScanOpen(true)}
+            onAsk={() => { setAssistantOpen(true); setAssistantPrompt(null); }} />
+        ) : (<>
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <Kpi label="Critical (≤7 days)" value={a.summary.criticalCount} tone={a.summary.criticalCount ? "red" : "green"} />
           <Kpi label="High risk (inside lead time)" value={a.summary.highCount} tone={a.summary.highCount ? "orange" : "green"} />
@@ -428,6 +467,7 @@ export default function Home() {
             head={["Sim date", "Decision"]}
             rows={log.map((l) => [<span key="d" className="tabular text-slate-500">{l.at}</span>, <span key="t">{l.kind === "ai" ? "✦ " : ""}{l.text}</span>])} />
         )}
+        </>)}
       </main>
 
       {selected && (
@@ -443,7 +483,23 @@ export default function Home() {
         />
       )}
       {assistantOpen && <Assistant getWorld={() => worldRef.current} onClose={() => setAssistantOpen(false)} initialPrompt={assistantPrompt} />}
-      {scanOpen && <ScanCard ds={ds} onClose={() => setScanOpen(false)} onApply={(f, rows) => { setDs((d) => applyStockCount(d, f, rows)); addLog("scan", `Stock card scanned for ${F[f].name}: ${rows.length} medicines updated`); }} />}
+      {scanOpen && <ScanCard ds={ds} onClose={() => setScanOpen(false)} onApply={(f, rows) => { checkpoint(`scan ${F[f].name.split(" ")[0]}`); setDs((d) => applyStockCount(d, f, rows)); addLog("scan", `Stock card scanned for ${F[f].name}: ${rows.length} medicines updated`); }} />}
+      {pendingAI && (
+        <div className="fixed inset-x-0 top-24 z-[60] mx-auto w-[min(460px,92vw)] rounded-2xl border-2 border-amber-300 bg-white p-4 shadow-2xl">
+          <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">✦ Assistant requests approval</div>
+          <p className="mt-1 text-sm">Move <b>{pendingAI.quantity} × {M[pendingAI.medicineId].name}</b> from <b>{F[pendingAI.fromFacilityId].name}</b> to <b>{F[pendingAI.toFacilityId].name}</b> ({pendingAI.distanceKm} km{pendingAI.coldChain ? ", cold chain" : ""}).</p>
+          <p className="mt-1 text-xs text-slate-500">Receiver cover {pendingAI.daysOfStockBefore} → {days(pendingAI.daysOfStockAfter)} days{pendingAI.wasteAvoidedUnits ? ` · ${pendingAI.wasteAvoidedUnits} units saved from expiry` : ""}. Only an authorised person can approve.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button onClick={() => { addLog("ai", `Declined the assistant's request to approve ${pendingAI.id}`); setPendingAI(null); }} className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">Decline</button>
+            <button onClick={() => { approve(pendingAI); addLog("ai", `Approved ${pendingAI.id} after the assistant's request`); setPendingAI(null); }} className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">Approve</button>
+          </div>
+        </div>
+      )}
+      {importOpen && <ImportCsv ds={ds} onClose={() => setImportOpen(false)} onApply={(by, summary) => {
+        checkpoint("CSV import");
+        setDs((d) => Object.entries(by).reduce((acc, [f, rows]) => applyStockCount(acc, f, rows), d));
+        addLog("import", `Imported stock count ${summary}`);
+      }} />}
       {smsOpen && <SmsPhone messages={sms} onClose={() => setSmsOpen(false)} />}
       {demoStep !== null && (
         <div className="fixed bottom-4 left-4 z-50 w-[min(480px,92vw)] rounded-2xl border border-violet-200 bg-white p-4 shadow-2xl">
@@ -523,8 +579,8 @@ function Drawer({ onClose, ds, whatIf, autoExplain, status: s, allStatus, foreca
       whatIfDemandMultiplier: 1,
     };
     try {
-      const r = await fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ctx, whatIf }) });
-      setExplain(await r.json());
+      const { data } = await aiPost<{ source?: string }>("/api/explain", { ...ctx, whatIf }, (d) => d.source === "gemini");
+      setExplain(data as never);
     } finally { setLoading(false); }
   }
   useEffect(() => { setExplain(null); }, [s.facilityId, s.medicineId, ds.today, whatIf]);
