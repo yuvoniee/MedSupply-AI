@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const denied = await guard(req, { maxBytes: 6_000_000 });
   if (denied) return denied;
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not set in .env.local" }, { status: 503 });
+  if (!apiKey) return Response.json({ error: "Reading photos needs a Gemini API key (GEMINI_API_KEY in .env.local; free at aistudio.google.com). Without it, stock counts can still be loaded with Import CSV." }, { status: 503 });
   const { image, mimeType, medicines, facilities } = (await req.json()) as {
     image: string; mimeType: string; medicines: { id: string; name: string }[]; facilities: string[];
   };

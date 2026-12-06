@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Content, Part } from "@google/genai";
 import { aiPost } from "@/lib/aiCache.ts";
+import { offlineAnswer } from "@/lib/offlineAssistant.ts";
 import { executeTool, type AgentWorld } from "@/lib/agentTools.ts";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -71,7 +72,12 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
         convo = [...convo, { role: "user", parts: responses }];
       }
     } catch (e) {
-      setBubbles((b) => [...b, { role: "error", text: (e as Error).message }]);
+      if (/GEMINI_API_KEY/.test((e as Error).message)) {
+        // no AI key configured: answer from the engine directly
+        const r = offlineAnswer(text, getWorld());
+        setBubbles((b) => [...b, { role: "tool", text: "No AI key set: answering from the forecasting engine" }, ...r.tools.map((t) => ({ role: "tool" as const, text: TOOL_LABEL[t] ?? t })), { role: "assistant", text: r.text }]);
+        convo = contents; // keep the AI conversation clean
+      } else setBubbles((b) => [...b, { role: "error", text: (e as Error).message }]);
     } finally {
       setContents(convo);
       setBusy(false);

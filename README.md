@@ -4,15 +4,30 @@
 
 MedSupply AI is a supply-intelligence platform for a network of healthcare facilities. It forecasts demand for every medicine at every site, turns that into stock-out *probabilities*, plans transfers and purchases across the whole network, explains each decision in plain English, and measures its own impact against business as usual.
 
-## Run it
+## Run it (2 minutes, no accounts or keys needed)
+
+Requires **Node.js 22.18 or newer** (24 recommended).
 
 ```bash
 npm install
-cp .env.example .env.local   # then set GEMINI_API_KEY (free at https://aistudio.google.com/apikey)
-npm run dev                  # http://localhost:3000
+npm run dev        # open http://localhost:3000
+npm test           # 10 sync checks + 32 database security checks, no cloud needed
 ```
 
-Without a Gemini key everything still works: explanations fall back to a template; the assistant and stock-card scan are disabled.
+With no `.env.local` the app runs in **demo mode**: the full dashboard, forecasts, transfers, orders, Focus view, Hindi, dark mode and exports all work on a simulated 6-facility network, saved in your browser.
+
+| Feature | Without keys | With keys |
+|---|---|---|
+| Forecasts, risk, transfers, orders, expiry, exports | ✅ full | ✅ full |
+| **Ask AI** assistant | ✅ answers from the forecasting engine (what-if, why, outbreaks, orders) | Gemini reasons over the same engine tools |
+| “Explain” in the medicine drawer | ✅ template explanation | Gemini explanation |
+| Scan a stock-card photo | ❌ needs `GEMINI_API_KEY` (use Import CSV instead) | ✅ |
+| Shared live database, sign-in, roles | ❌ (local demo) | ✅ with Supabase keys, see below |
+| Real SMS | ❌ preview only | ✅ with Twilio keys |
+
+To add AI: `cp .env.example .env.local` and set `GEMINI_API_KEY` (free at https://aistudio.google.com/apikey).
+
+**Try first:** click **Focus** to see the 3 things that need a decision today → approve one → open **Reports → Forecast accuracy** for the real-data results → switch **⋯ → हिन्दी** and pick a pharmacist in the top dropdown.
 
 ### Live multi-user mode (Supabase)
 
@@ -21,9 +36,9 @@ With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, 
 1. Create a free project at [supabase.com](https://supabase.com). Open the **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
 2. Copy the project URL, the anon key and the service-role key (Project Settings → API) into `.env.local`. See `.env.example`.
 3. `npm run seed:cloud` loads the starting network.
-4. `npm run dev`. Sign up: the first account becomes the district manager. Approve other accounts and assign facilities under **👥 Team**.
+4. `npm run dev`. Sign up: the first account becomes the district manager. Approve other accounts and assign facilities under **⋯ → Team**.
 
-`npm test` runs the sync tests and 21 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
+`npm test` runs the sync tests and 32 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
 
 **Full architecture, tech stack, security model and scaling plan:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
@@ -86,16 +101,16 @@ All maths runs in TypeScript in the browser (about 200 ms for a full analysis wi
 
 ## 3-minute demo script
 
-Press **▶ Demo** for a guided walkthrough, or follow these steps:
-1. **Overview**: red cells; City General runs out of Amoxicillin in 3 days; flu cluster pulsing on the map.
-2. Click the cell: **100 % chance** of running out this week, forecast band, model chosen by back-test.
-3. **Explain this risk**: Gemini's plain-English recommendation.
-4. **Redistribution**: optimiser, cold-chain van to Hilltop, delivery runs on the map. **Approve run**, then **🖨 Transfer order**.
-5. **📱 Alerts**: SMS to the pharmacist and the district health officer about the flu cluster.
-6. **✦ Ask AI**: "What happens if flu cases double at Greenfield next week?" The dashboard updates live.
-7. **📷 Scan stock card**: use the sample handwritten card and confirm.
-8. **Impact**: run the 30-day comparison (the headline slide).
-9. **Forecast accuracy**: proof it beats the baseline.
+Open the bottom-left **controls → Guided demo** for a walkthrough, or follow these steps:
+1. **Risk** tab: red cells; flu cluster pulsing on the map. Or press **Focus** for just today's 3 decisions.
+2. Click a red cell: the chance of running out this week, forecast band, model chosen by back-test.
+3. **Explain this risk**: a plain-English recommendation.
+4. **Transfers**: optimiser, cold-chain van to Hilltop, delivery runs on the map. **Approve run**, then **Transfer order** (printable) or **Download transfer list**.
+5. **Alerts**: SMS to the pharmacist and the district health officer about the flu cluster, in English or Hindi.
+6. **Ask AI**: "What happens if flu cases double at Greenfield next week?" The dashboard updates live.
+7. **Scan stock card**: use the sample handwritten card and confirm (needs a Gemini key).
+8. **Reports → Impact**: run the 30-day comparison (the headline slide).
+9. **Reports → Forecast accuracy**: proof it beats the baseline, including on real pharmacy sales.
 
 ## Data
 
@@ -115,7 +130,7 @@ Full numbers: `data/real/backtest-results.json`.
 
 ## SMS alerts (English / Hindi)
 
-Stock-out and outbreak alerts go by SMS through Twilio to each facility's pharmacists and to managers, in each person's chosen language. Staff set their number in **📱 Alerts → ⚙**. Phone numbers are only read on the server. Each alert is sent once per day even with many dashboards open. Add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` to `.env.local`; without them the panel shows a preview only.
+Stock-out and outbreak alerts go by SMS through Twilio to each facility's pharmacists and to managers, in each person's chosen language. Staff set their number in **Alerts → ⚙**. Phone numbers are only read on the server. Each alert is sent once per day even with many dashboards open. Add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` to `.env.local`; without them the panel shows a preview only.
 
 ## Works offline
 

@@ -9,3 +9,6 @@ next-env.d.ts
 backups/
 # real pilot records stay on this computer
 pilot/data/
+
+# local tool settings
+.claude/
