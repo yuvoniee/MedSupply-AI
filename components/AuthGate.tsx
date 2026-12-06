@@ -1,0 +1,104 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase, type Profile } from "@/lib/cloud/client.ts";
+
+export interface CloudUser { profile: Profile; signOut: () => void }
+
+/**
+ * Cloud mode: sign in / sign up, then wait for a manager's approval.
+ * Offline demo mode (no Supabase configured): renders the app straight away.
+ */
+export default function AuthGate({ children }: { children: (user: CloudUser | null) => ReactNode }) {
+  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session) { setProfile(null); return; }
+    let stop = false, ready = false;
+    const load = async () => {
+      const { data } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      const p = data as Profile | null;
+      ready = !!p?.approved && (p.role === "manager" || !!p.facility_id);
+      if (!stop) setProfile(p);
+    };
+    void load();
+    const t = setInterval(() => { if (!ready) void load(); }, 5000); // notice approval without a reload
+    return () => { stop = true; clearInterval(t); };
+  }, [session]);
+
+  if (!supabase) return <>{children(null)}</>;
+  if (session === undefined) return <Splash text="Connecting…" />;
+  if (!session) return <SignIn />;
+  if (!profile) return <Splash text="Loading your profile…" />;
+  const signOut = () => void supabase!.auth.signOut();
+  if (!profile.approved) return (
+    <Card title="Waiting for approval">
+      <p className="text-sm text-slate-600">Signed in as <b>{profile.email}</b>. A district manager needs to approve your account and assign you to a facility. This page updates by itself once they do.</p>
+      <button onClick={signOut} className="mt-4 w-full rounded-lg border border-slate-300 py-2 text-sm hover:bg-slate-50">Sign out</button>
+    </Card>
+  );
+  if (profile.role === "pharmacist" && !profile.facility_id) return (
+    <Card title="No facility assigned">
+      <p className="text-sm text-slate-600">Your account is approved but not linked to a facility yet. Ask your district manager to assign one.</p>
+      <button onClick={signOut} className="mt-4 w-full rounded-lg border border-slate-300 py-2 text-sm hover:bg-slate-50">Sign out</button>
+    </Card>
+  );
+  return <>{children({ profile, signOut })}</>;
+}
+
+function Splash({ text }: { text: string }) {
+  return <div className="grid min-h-screen place-items-center text-sm text-slate-500">{text}</div>;
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-slate-50 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-600 font-bold text-white">℞</span><span className="font-semibold">MedSupply AI</span></div>
+        <h1 className="mb-2 text-lg font-semibold">{title}</h1>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SignIn() {
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setMsg(null);
+    const r = mode === "in"
+      ? await supabase!.auth.signInWithPassword({ email, password })
+      : await supabase!.auth.signUp({ email, password, options: { data: { full_name: name } } });
+    setBusy(false);
+    if (r.error) setMsg({ ok: false, text: r.error.message });
+    else if (mode === "up" && !r.data.session) setMsg({ ok: true, text: "Check your email to confirm your address, then sign in." });
+  }
+
+  return (
+    <Card title={mode === "in" ? "Sign in" : "Create an account"}>
+      <form onSubmit={submit} className="space-y-3">
+        {mode === "up" && <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />}
+        <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Work email" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+        <input required type="password" minLength={8} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+        {msg && <p className={`rounded-lg p-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
+        <button disabled={busy} className="w-full rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}</button>
+      </form>
+      <p className="mt-4 text-center text-sm text-slate-500">
+        {mode === "in" ? "New here? " : "Already have an account? "}
+        <button onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }} className="text-blue-600 hover:underline">{mode === "in" ? "Create an account" : "Sign in"}</button>
+      </p>
+      {mode === "up" && <p className="mt-2 text-center text-xs text-slate-400">The first account becomes the district manager. Everyone else waits for the manager's approval.</p>}
+    </Card>
+  );
+}

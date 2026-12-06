@@ -1,3 +1,4 @@
+import { guard } from "@/lib/cloud/server.ts";
 import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
@@ -12,6 +13,8 @@ export interface ScanResult { facility: string | null; countDate: string | null;
  * changed until a person reviews the rows and confirms in the UI.
  */
 export async function POST(req: Request) {
+  const denied = await guard(req);
+  if (denied) return denied;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not set in .env.local" }, { status: 503 });
   const { image, mimeType, medicines, facilities } = (await req.json()) as {

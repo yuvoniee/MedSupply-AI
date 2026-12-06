@@ -19,6 +19,9 @@ import AccuracyPanel from "@/components/AccuracyPanel.tsx";
 import SmsPhone, { type Sms } from "@/components/SmsPhone.tsx";
 import ImportCsv from "@/components/ImportCsv.tsx";
 import FacilityView from "@/components/FacilityView.tsx";
+import AuthGate, { type CloudUser } from "@/components/AuthGate.tsx";
+import TeamPanel from "@/components/TeamPanel.tsx";
+import { useCloudSync } from "@/lib/cloud/useCloudSync.ts";
 import type { ExplainContext } from "@/app/api/explain/route.ts";
 
 const INITIAL = dataset as Dataset;
@@ -44,6 +47,10 @@ type Tab = "overview" | "transfers" | "procurement" | "expiry" | "impact" | "acc
 interface LogEntry { at: string; text: string; kind: "transfer" | "order" | "reject" | "sim" | "scan" | "ai" | "undo" | "import" }
 
 export default function Home() {
+  return <AuthGate>{(user) => <Dashboard cloud={user} />}</AuthGate>;
+}
+
+function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const [ds, setDs] = useState<Dataset>(INITIAL);
   const [mult, setMult] = useState(1);
   const [overrides, setOverrides] = useState<Record<string, number>>({});
@@ -68,19 +75,26 @@ export default function Home() {
   const [pendingAI, setPendingAI] = useState<TransferProposal | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [facilityView, setFacilityView] = useState<string>(""); // "" = network manager view
+  const [teamOpen, setTeamOpen] = useState(false);
+  const isPharmacist = cloud?.profile.role === "pharmacist";
+  const sync = useCloudSync({ profile: cloud?.profile ?? null, ds, setDs, log });
+  const store = cloud ? `${STORE}-cloud-${cloud.profile.id}` : STORE;
+  // undo snapshots predate other people's changes; restoring one would silently revert their work
+  useEffect(() => { setUndo([]); }, [sync.remoteRev]);
+  useEffect(() => { if (isPharmacist) setFacilityView(cloud!.profile.facility_id!); }, [isPharmacist, cloud]);
   const notified = useRef(new Set<string>());
 
   // ── persistence ──
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(STORE) ?? "null");
-      if (s) { setDs(s.ds); setMult(s.mult); setOverrides(s.overrides); setRejected(s.rejected); setLog(s.log); setPrevented(s.prevented); setFacilityView(s.facilityView ?? ""); }
+      const s = JSON.parse(localStorage.getItem(store) ?? "null");
+      if (s) { if (!cloud && s.ds) setDs(s.ds); setMult(s.mult); setOverrides(s.overrides); setRejected(s.rejected); setLog(s.log); setPrevented(s.prevented); setFacilityView(s.facilityView ?? ""); }
     } catch { /* ignore corrupt state */ }
     setHydrated(true);
   }, []);
   useEffect(() => {
-    if (hydrated) localStorage.setItem(STORE, JSON.stringify({ ds, mult, overrides, rejected, log, prevented, facilityView }));
-  }, [hydrated, ds, mult, overrides, rejected, log, prevented, facilityView]);
+    if (hydrated) localStorage.setItem(store, JSON.stringify({ ds: cloud ? undefined : ds, mult, overrides, rejected, log, prevented, facilityView }));
+  }, [hydrated, store, cloud, ds, mult, overrides, rejected, log, prevented, facilityView]);
 
   const dMult = useDeferredValue(mult);
   const a = useMemo(() => analyse(ds, { demandMultiplier: dMult, overrides, monteCarlo: true, comparePlanners: true }), [ds, dMult, overrides]);
@@ -173,7 +187,7 @@ export default function Home() {
     setUndo([]); setPendingAI(null);
     setDs(INITIAL); setMult(1); setOverrides({}); setRejected([]); setLog([]); setSelected(null); setImpact(null);
     setPrevented({ stockouts: 0, wasteUnits: 0, wasteValue: 0 }); setSms([]); setSmsUnread(0); notified.current.clear(); setDemoStep(null);
-    localStorage.removeItem(STORE);
+    localStorage.removeItem(store);
   }
   async function runComparison() {
     setImpactProgress(0);
@@ -212,7 +226,7 @@ export default function Home() {
     { id: "expiry", label: "Expiry watch", count: a.status.filter((s) => s.expiringUnits > 0).length },
     { id: "impact", label: "Impact" },
     { id: "accuracy", label: "Forecast accuracy" },
-    { id: "log", label: "Decision log", count: log.length },
+    { id: "log", label: cloud ? "Audit log" : "Decision log", count: cloud ? sync.audit.length : log.length },
   ];
   const priorities = a.status.filter((s) => s.risk === "critical" || s.risk === "high").sort((x, y) => (y.pStockout7 ?? 0) - (x.pStockout7 ?? 0) || x.daysOfStock - y.daysOfStock);
 
@@ -227,9 +241,9 @@ export default function Home() {
               <p className="text-xs text-slate-500">Medicine supply intelligence · {ds.facilities.length} facilities · {ds.medicines.length} medicines · today <span className="font-medium tabular text-slate-700">{ds.today}</span></p>
             </div>
           </div>
-          <select value={facilityView} onChange={(e) => { setFacilityView(e.target.value); setTab("overview"); }} aria-label="View as"
+          <select value={facilityView} disabled={isPharmacist} onChange={(e) => { setFacilityView(e.target.value); setTab("overview"); }} aria-label="View as"
             className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium">
-            <option value="">🏥 Network view (district manager)</option>
+            {!isPharmacist && <option value="">🏥 Network view (district manager)</option>}
             {ds.facilities.map((f) => <option key={f.id} value={f.id}>💊 {f.name} (pharmacist)</option>)}
           </select>
           <div className="ml-auto flex w-full items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>*]:shrink-0">
@@ -244,11 +258,20 @@ export default function Home() {
               <input type="range" min={0.7} max={2} step={0.1} value={mult} onChange={(e) => setMult(+e.target.value)} className="w-24 accent-blue-600" />
               <span className={`w-9 font-medium tabular ${mult > 1 ? "text-red-600" : ""}`}>×{mult.toFixed(1)}</span>
             </label>
+            {undo.length > 0 && <button onClick={undoLast} title={`Undo: ${undo[undo.length - 1].label}`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">↶ Undo</button>}
+            {!isPharmacist && <>
             <button onClick={() => advance(1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">+1 day</button>
             <button onClick={() => advance(7)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">+7 days</button>
             <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700 hover:bg-violet-100">▶ Demo</button>
-            {undo.length > 0 && <button onClick={undoLast} title={`Undo: ${undo[undo.length - 1].label}`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">↶ Undo</button>}
-            <button onClick={reset} className="px-1 text-sm text-slate-500 hover:text-slate-900">Reset</button>
+            <button onClick={reset} title={cloud ? "Reload the starting stock for everyone (manager only)" : undefined} className="px-1 text-sm text-slate-500 hover:text-slate-900">Reset</button>
+            </>}
+            {cloud && <>
+              <span title={sync.state === "synced" ? "All changes saved to the shared database" : sync.state} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${sync.state === "synced" ? "bg-emerald-50 text-emerald-700" : sync.state === "saving" || sync.state === "loading" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
+                <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? "Live" : sync.state === "saving" ? "Saving…" : sync.state === "loading" ? "Loading…" : "Offline"}
+              </span>
+              <button onClick={() => setTeamOpen(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">👥 {sync.online.length} online</button>
+              <button onClick={cloud.signOut} title={cloud.profile.email} className="px-1 text-sm text-slate-500 hover:text-slate-900">Sign out ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>
+            </>}
           </div>
         </div>
         {whatIfLabel && (
@@ -256,7 +279,11 @@ export default function Home() {
             What-if scenario active: {whatIfLabel} <button onClick={() => { setMult(1); setOverrides({}); }} className="ml-2 underline">clear</button>
           </div>
         )}
+        {sync.notice && (
+          <div className="border-t border-amber-200 bg-amber-50 px-6 py-1.5 text-center text-xs text-amber-900">{sync.notice} <button onClick={sync.clearNotice} className="ml-2 underline">dismiss</button></div>
+        )}
       </header>
+      {cloud && sync.state === "loading" && <div className="fixed inset-0 z-50 grid place-items-center bg-white text-sm text-slate-500">Loading the live network…</div>}
 
       <main className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
         {facilityView ? (
@@ -462,7 +489,12 @@ export default function Home() {
 
         {tab === "impact" && <ImpactPanel result={impact} progress={impactProgress} onRun={runComparison} />}
         {tab === "accuracy" && <AccuracyPanel ds={ds} a={a} />}
-        {tab === "log" && (
+        {tab === "log" && cloud && (
+          <Table empty="No changes recorded yet."
+            head={["When", "Who", "Change"]}
+            rows={sync.audit.map((e) => [<span key="d" className="whitespace-nowrap tabular text-slate-500">{new Date(e.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span>, <span key="w" className="whitespace-nowrap">{e.actor ?? "system"}</span>, <span key="t"><span className="mr-1.5 rounded bg-slate-100 px-1.5 text-xs text-slate-600">{e.kind}</span>{e.message}</span>])} />
+        )}
+        {tab === "log" && !cloud && (
           <Table empty="No decisions yet. Approve a transfer or place an order."
             head={["Sim date", "Decision"]}
             rows={log.map((l) => [<span key="d" className="tabular text-slate-500">{l.at}</span>, <span key="t">{l.kind === "ai" ? "✦ " : ""}{l.text}</span>])} />
@@ -495,6 +527,7 @@ export default function Home() {
           </div>
         </div>
       )}
+      {teamOpen && cloud && <TeamPanel me={cloud.profile} online={sync.online} facilities={ds.facilities} onClose={() => setTeamOpen(false)} />}
       {importOpen && <ImportCsv ds={ds} onClose={() => setImportOpen(false)} onApply={(by, summary) => {
         checkpoint("CSV import");
         setDs((d) => Object.entries(by).reduce((acc, [f, rows]) => applyStockCount(acc, f, rows), d));

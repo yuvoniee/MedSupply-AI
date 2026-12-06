@@ -4,6 +4,8 @@
  * no Wi-Fi), the same request is answered from the saved copy, so a
  * rehearsed demo keeps working. Rehearse once on the demo machine to fill it.
  */
+import { authHeader } from "./cloud/client.ts";
+
 const KEY = "medsupply-ai-cache-v1";
 const MAX_ENTRIES = 80;
 
@@ -36,7 +38,7 @@ export async function aiPost<T>(url: string, body: unknown, isGood: (d: T) => bo
   const payload = JSON.stringify(body);
   const k = `${url}:${hash(payload)}`;
   try {
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: payload });
     const data = (await res.json()) as T;
     if (res.ok && isGood(data)) { write(k, data); return { ok: true, data, fromCache: false }; }
     const saved = read()[k];

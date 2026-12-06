@@ -1,0 +1,88 @@
+/** Runs supabase/schema.sql in an in-process Postgres (PGlite) and checks roles, RLS, locking and the audit log. Run: npm run test:db */
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { readFileSync } from "node:fs";
+const schema = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
+const db = new PGlite({ extensions: { pgcrypto } });
+let pass = 0, fail = 0;
+const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${m}`); };
+const tryq = async (sql, p) => { try { return { r: await db.query(sql, p) }; } catch (e) { return { e }; } };
+
+// minimal stand-in for what Supabase provides
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+  create publication supabase_realtime;
+`);
+await db.exec(schema);
+await db.exec(`grant usage on schema public to anon, authenticated;
+  grant all on all tables in schema public to anon, authenticated;
+  grant all on all sequences in schema public to anon, authenticated;`);
+ok(true, "schema.sql runs cleanly");
+// running it twice must also work (idempotent)
+ok(!(await tryq("select 1")).e && !(await (async () => { try { await db.exec(schema); return null; } catch (e) { return e; } })()), "schema.sql can be re-run");
+
+// seed as superuser
+await db.exec(`
+  insert into facilities values ('F1','City General','Hospital',0,0,true), ('F6','Hilltop','Clinic',0,0,true);
+  insert into medicines values ('M01','Amoxicillin','Antibiotic',2.5,7,true,false,500);
+  insert into batches (batch_id,facility_id,medicine_id,quantity,expiry_date) values ('B1','F1','M01',100,'2027-06-01'), ('B6','F6','M01',50,'2027-06-01');
+  insert into network_meta (id,today,history_days,version) values (1,'2026-12-06',180,1);
+`);
+const MGR = "11111111-1111-1111-1111-111111111111", PH = "22222222-2222-2222-2222-222222222222";
+await db.query("insert into auth.users values ($1,'boss@x.org','{\"full_name\":\"Asha Manager\"}')", [MGR]);
+await db.query("insert into auth.users values ($1,'ph@x.org','{\"full_name\":\"Ravi Pharm\"}')", [PH]);
+const prof = (await db.query("select email, role, approved from profiles order by email")).rows;
+ok(prof[0].email === "boss@x.org" && prof[0].role === "manager" && prof[0].approved, "first sign-up becomes an approved manager");
+ok(prof[1].role === "pharmacist" && !prof[1].approved, "next sign-up is an unapproved pharmacist");
+
+const as = async (uid) => { await db.exec("reset role"); await db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]); await db.exec("set role authenticated"); };
+const commit = (v, kind, ups = [], dels = [], extra = {}) => tryq(
+  "select commit_change($1,$2,$3,$4::jsonb,$5,$6::jsonb,$7,$8,$9) v",
+  [v, kind, `test ${kind}`, JSON.stringify(ups), dels, JSON.stringify(extra.usage ?? []), extra.delFrom ?? null, extra.today ?? null, extra.hist ?? null]);
+const ver = async () => { await db.exec("reset role"); const v = (await db.query("select version from network_meta")).rows[0].version; return Number(v); };
+const up = (id, f, q) => ({ batchId: id, facilityId: f, medicineId: "M01", quantity: q, expiryDate: "2027-06-01" });
+
+await as(PH);
+ok((await db.query("select * from batches")).rows.length === 0, "unapproved user sees no stock");
+ok(!!(await commit(1, "scan", [up("B6", "F6", 40)])).e, "unapproved user cannot commit");
+
+await db.exec("reset role"); await db.query("update profiles set approved = true, facility_id = 'F6' where id = $1", [PH]);
+await as(PH);
+ok((await db.query("select * from batches")).rows.length === 2, "approved pharmacist can read the network");
+ok(!!(await tryq("insert into batches (batch_id,facility_id,medicine_id,quantity,expiry_date) values ('X','F6','M01',1,'2027-01-01')")).e, "direct table writes are blocked");
+ok(!!(await tryq("update batches set quantity = 0")).e || (await ver(), (await db.query("select sum(quantity) s from batches")).rows[0].s == 150), "direct updates change nothing");
+await as(PH);
+let r = await commit(1, "scan", [up("B6", "F6", 40)]);
+ok(!r.e && Number(r.r.rows[0].v) === 2, "pharmacist updates own facility's stock (version 1 → 2)");
+r = await commit(1, "scan", [up("B6", "F6", 30)]);
+ok(r.e?.code === "40001", "stale write rejected with a conflict (optimistic locking)");
+r = await commit(2, "scan", [up("B1", "F1", 0)]);
+ok(r.e?.code === "42501", "pharmacist cannot change another facility's stock");
+r = await commit(2, "transfer", [up("B1", "F1", 80), { ...up("T1-B1", "F6", 20), availableFrom: "2026-12-07", source: "transfer T1" }]);
+ok(!r.e, "pharmacist can approve a transfer into their own facility");
+r = await commit(3, "sim", [], [], { today: "2026-12-07", hist: 181 });
+ok(r.e?.code === "42501", "pharmacist cannot advance the network clock");
+ok(!(await tryq("update profiles set role = 'manager' where id = auth.uid()")).e && (await (async () => { await db.exec("reset role"); return (await db.query("select role from profiles where id=$1", [PH])).rows[0].role; })()) === "pharmacist", "pharmacist cannot promote themselves");
+
+await as(MGR);
+r = await commit(3, "sim", [], [], { today: "2026-12-07", hist: 181, usage: [{ f: "F1", m: "M01", day: "2026-12-06", units: 9 }] });
+ok(!r.e, "manager advances the clock with new usage");
+await db.exec("reset role");
+const meta = (await db.query("select today::text, history_days, version from network_meta")).rows[0];
+ok(meta.today === "2026-12-07" && meta.history_days === 181 && Number(meta.version) === 4, "clock, history length and version updated");
+ok((await db.query("select count(*)::int n from daily_usage")).rows[0].n === 1, "usage row stored");
+
+await as(MGR);
+await tryq("delete from audit_log"); await tryq("update audit_log set message = 'x'");
+await db.exec("reset role");
+const audit = (await db.query("select actor, kind, facility_ids from audit_log order by id")).rows;
+ok(audit.length === 3, `audit log is append-only and has every commit (${audit.length} rows)`);
+ok(audit[0].actor === "Ravi Pharm" && audit[1].kind === "transfer" && audit[1].facility_ids.sort().join() === "F1,F6", "audit rows record who, what and which facilities");
+const b = Object.fromEntries((await db.query("select batch_id, quantity, available_from::text a from batches")).rows.map((x) => [x.batch_id, x]));
+ok(b.B6.quantity === 40 && b.B1.quantity === 80 && b["T1-B1"].a === "2026-12-07", "final stock is exactly what was committed");
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

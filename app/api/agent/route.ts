@@ -1,3 +1,4 @@
+import { guard } from "@/lib/cloud/server.ts";
 import { GoogleGenAI, type Content } from "@google/genai";
 import { TOOL_DECLARATIONS } from "@/lib/agentTools.ts";
 
@@ -16,6 +17,8 @@ Style: plain text for a busy pharmacist. Short paragraphs or lines starting with
  * kept on the client and this route stays stateless.
  */
 export async function POST(req: Request) {
+  const denied = await guard(req);
+  if (denied) return denied;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not set in .env.local" }, { status: 503 });
   const { contents } = (await req.json()) as { contents: Content[] };

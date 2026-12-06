@@ -1,3 +1,4 @@
+import { guard } from "@/lib/cloud/server.ts";
 import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
@@ -69,6 +70,8 @@ function fallback(c: ExplainContext): string {
 }
 
 export async function POST(req: Request) {
+  const denied = await guard(req);
+  if (denied) return denied;
   const ctx = (await req.json()) as ExplainContext;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ text: fallback(ctx), source: "template" });

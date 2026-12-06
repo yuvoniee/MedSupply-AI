@@ -7,10 +7,16 @@
     "build": "next build",
     "start": "next start",
     "generate": "node scripts/generate.ts",
-    "check": "node scripts/check.ts"
+    "check": "node scripts/check.ts",
+    "seed:cloud": "node --env-file-if-exists=.env.local scripts/seed-cloud.ts",
+    "test:sync": "node scripts/test-sync.ts",
+    "typecheck": "tsc --noEmit",
+    "test:db": "node scripts/test-db.mjs",
+    "test": "npm run test:sync && npm run test:db"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@supabase/supabase-js": "^2.120.0",
     "javascript-lp-solver": "^1.2.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
@@ -18,6 +24,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

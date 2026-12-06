@@ -14,6 +14,19 @@ npm run dev                  # http://localhost:3000
 
 Without a Gemini key everything still works: explanations fall back to a template; the assistant and stock-card scan are disabled.
 
+### Live multi-user mode (Supabase)
+
+With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, manager and pharmacist roles, one Postgres database, and live sync: a transfer approved on a pharmacist's phone appears on the manager's screen moments later. Every change passes through one database function that checks the user's role, rejects conflicting edits, and writes an audit entry that cannot be altered.
+
+1. Create a free project at [supabase.com](https://supabase.com). Open the **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+2. Copy the project URL, the anon key and the service-role key (Project Settings → API) into `.env.local`. See `.env.example`.
+3. `npm run seed:cloud` loads the starting network.
+4. `npm run dev`. Sign up: the first account becomes the district manager. Approve other accounts and assign facilities under **👥 Team**.
+
+`npm test` runs the sync tests and 21 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
+
+**Full architecture, tech stack, security model and scaling plan:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
 ## What it does
 
 | Brief | How MedSupply AI does it |
@@ -65,6 +78,8 @@ lib/agentTools.ts tools the Gemini assistant calls (executed against live dashbo
 app/api/explain   Gemini: plain-English explanation from computed facts
 app/api/agent     Gemini: function-calling assistant
 app/api/scan      Gemini vision: stock card → structured rows (JSON schema)
+lib/cloud/        Supabase client, Dataset ⇄ table mapping, live sync hook, API auth guard
+supabase/schema.sql  tables, row-level security, commit_change() write path, audit log, realtime
 ```
 
 All maths runs in TypeScript in the browser (about 200 ms for a full analysis with Monte Carlo); Gemini only reads and writes language. `npm run check` prints the engine's output in the terminal.

@@ -1,0 +1,23 @@
+/**
+ * Browser Supabase client. If the two public env vars are missing, `supabase`
+ * is null and the app runs in offline demo mode (state kept in this browser).
+ */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null;
+export const cloudEnabled = !!supabase;
+
+export interface Profile {
+  id: string; email: string; full_name: string | null;
+  role: "manager" | "pharmacist"; facility_id: string | null; approved: boolean;
+}
+
+/** Authorization header for our own API routes (they require a signed-in user in cloud mode). */
+export async function authHeader(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  const { data } = await supabase.auth.getSession();
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
