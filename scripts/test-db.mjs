@@ -101,5 +101,14 @@ ok(rec.length === 2 && rec.find((x) => x.name === "Ravi Pharm")?.lang === "hi", 
 const rec1 = (await db.query("select name from alert_recipients('F1')")).rows;
 ok(rec1.length === 1 && rec1[0].name === "Asha Manager", "pharmacists of other facilities are not alerted");
 await db.exec("reset role");
+// ── compact usage history ──
+await as(PH);
+const ser = (await db.query("select facility_id, days::text[] d, units from usage_series() order by facility_id")).rows;
+ok(ser.length === 1 && ser[0].facility_id === "F1" && ser[0].d[0] === "2026-12-06" && ser[0].units[0] === 9, "usage_series returns one compact row per facility × medicine");
+ok((await db.query("select count(*)::int n from usage_series('2027-01-01')")).rows[0].n === 0, "usage_series honours the since-date");
+await db.exec("reset role"); await db.query("update profiles set approved = false where id = $1", [PH]); await as(PH);
+ok((await db.query("select count(*)::int n from usage_series()")).rows[0].n === 0, "unapproved users get no usage history (row-level security applies)");
+ok(!!(await tryq("insert into client_errors (message) values ('x')")).e, "browsers cannot write the error log directly");
+await db.exec("reset role");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

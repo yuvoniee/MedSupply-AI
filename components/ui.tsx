@@ -1,4 +1,5 @@
 "use client";
+import { useTr } from "@/lib/i18n.tsx";
 /** Small shared UI pieces and formatters used across the dashboard. */
 import type { Risk } from "@/lib/types.ts";
 
@@ -29,8 +30,10 @@ export function Kpi({ label, value, sub, tone }: { label: string; value: string 
     </div>
   );
 }
+const RISK_HI: Record<Risk, string> = { critical: "गंभीर", high: "उच्च", medium: "मध्यम", low: "कम" };
 export function Pill({ risk }: { risk: Risk }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ${RISK_PILL[risk]}`}>{risk}</span>;
+  const tr = useTr();
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ${RISK_PILL[risk]}`}>{tr(risk, RISK_HI[risk])}</span>;
 }
 export function Empty({ text }: { text: string }) {
   return <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">{text}</div>;

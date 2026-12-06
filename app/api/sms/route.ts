@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { guard } from "@/lib/cloud/server.ts";
-import { alertText, smsParts, type AlertPayload, type Lang } from "@/lib/sms.ts";
+import { alertText, smsParts, validPayload, type AlertPayload, type Lang } from "@/lib/sms.ts";
 
 export const runtime = "nodejs";
 
@@ -21,10 +21,14 @@ export async function POST(req: Request) {
   if (!sid || !token || !from) return Response.json({ status: "not-configured", reason: "Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM to send real SMS" }, { status: 503 });
 
   const { key, facilityId, payload } = (await req.json()) as { key: string; facilityId: string | null; payload: AlertPayload };
-  if (!key || !payload) return Response.json({ error: "key and payload are required" }, { status: 400 });
+  if (typeof key !== "string" || key.length > 120 || !payload) return Response.json({ error: "key and payload are required" }, { status: 400 });
 
   const userToken = req.headers.get("authorization")!.replace(/^Bearer /i, "");
   const asUser = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${userToken}` } }, auth: { persistSession: false } });
+  const [meds, facs] = await Promise.all([asUser.from("medicines").select("id, name"), asUser.from("facilities").select("id, name")]);
+  const medNames = new Set((meds.data ?? []).map((m: { name: string }) => m.name)), facNames = new Set((facs.data ?? []).map((f: { name: string }) => f.name));
+  if (facilityId !== null && !(facs.data ?? []).some((f: { id: string }) => f.id === facilityId)) return Response.json({ error: "Unknown facility" }, { status: 400 });
+  if (!validPayload(payload, medNames, facNames)) return Response.json({ error: "Alert does not match the catalogue" }, { status: 400 });
   const { data: claimed, error: claimErr } = await asUser.rpc("claim_alert", { p_key: key });
   if (claimErr) return Response.json({ error: claimErr.message }, { status: 500 });
   if (!claimed) return Response.json({ status: "already-sent" });

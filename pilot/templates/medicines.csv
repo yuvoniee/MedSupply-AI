@@ -1,0 +1,3 @@
+id,name,category,unit_cost,lead_time_days,essential,cold_chain,units_per_crate
+D001,Paracetamol 500mg,Analgesic,0.45,14,yes,no,1000
+D002,Insulin Glargine 100IU/ml,Antidiabetic,180,21,yes,yes,50

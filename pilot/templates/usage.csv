@@ -1,0 +1,4 @@
+facility_id,medicine_id,date,units
+PHC01,D001,2026-11-01,42
+PHC01,D001,2026-11-02,38
+PHC01,D002,2026-10,96

@@ -39,3 +39,18 @@ export function smsParts(text: string): number {
 
 /** E.164 check for numbers like +919876543210. */
 export const validPhone = (s: string) => /^\+[1-9]\d{7,14}$/.test(s.replace(/[\s-]/g, ""));
+
+/**
+ * The server only sends alerts built from real catalogue names and sane numbers,
+ * so a signed-in user cannot use the SMS route to text arbitrary words to staff.
+ */
+export function validPayload(p: AlertPayload, medicines: Set<string>, facilities: Set<string>): boolean {
+  const n = (x: unknown, max: number) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= max;
+  if (!p || !medicines.has(p.medicine)) return false;
+  if (p.type === "outbreak") return Array.isArray(p.facilities) && p.facilities.length > 0 && p.facilities.length <= 20 && p.facilities.every((f) => facilities.has(f)) && n(p.growthPct, 10_000);
+  if (p.type !== "stockout" || !facilities.has(p.facility) || !n(p.days, 365) || !n(p.chance7, 1)) return false;
+  const a = p.action;
+  if (a?.kind === "transfer") return /^[A-Z]{1,3}\d{1,5}$/.test(a.id) && n(a.qty, 1_000_000) && facilities.has(a.from);
+  if (a?.kind === "order") return n(a.qty, 1_000_000);
+  return a?.kind === "escalate";
+}

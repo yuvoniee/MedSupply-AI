@@ -21,7 +21,12 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not set in .env.local" }, { status: 503 });
-  const { contents } = (await req.json()) as { contents: Content[] };
+  const { contents: all } = (await req.json()) as { contents: Content[] };
+  if (!Array.isArray(all) || !all.length) return Response.json({ error: "contents required" }, { status: 400 });
+  // keep cost bounded: the last ~30 turns, starting at a plain user message so tool calls stay paired
+  let contents = all.slice(-30);
+  const start = contents.findIndex((c) => c.role === "user" && c.parts?.some((p) => typeof p.text === "string"));
+  if (all.length > 30 && start > 0) contents = contents.slice(start);
   try {
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({

@@ -29,7 +29,7 @@ const GROUPS: Record<string, string> = {
   R03: "Asthma / obstructive airway drugs",
   R06: "Antihistamines",
 };
-const HISTORY = 180, HORIZON = 28, STEP = 7, ORIGINS = 52, LEAD = 7, REVIEW = 7, Z = 1.645; // 95% cycle service
+const HISTORY = 180, HORIZON = 28, STEP = 7, ORIGINS = 52, LEAD = 7, REVIEW = 7, Z = 2.5; // calibrated: see the safety-factor curve below (1.645 textbook value under-protects on real data)
 
 const lines = readFileSync(new URL("../data/real/salesdaily.csv", import.meta.url), "utf8").trim().split(/\r?\n/);
 const head = lines[0].split(",");

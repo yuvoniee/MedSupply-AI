@@ -3,6 +3,8 @@
 import NetworkMap from "@/components/NetworkMap.tsx";
 import { printTransferOrder } from "@/lib/print.ts";
 import { days, Empty, money, pct } from "@/components/ui.tsx";
+import { Download } from "lucide-react";
+import { download, transfersCsv } from "@/lib/exports.ts";
 import type { DashCtx } from "./context.ts";
 
 export default function TransfersTab({ ctx }: { ctx: DashCtx }) {
@@ -11,6 +13,7 @@ export default function TransfersTab({ ctx }: { ctx: DashCtx }) {
     <section className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         <div className="space-y-3">
+          {transfers.length > 0 && <div className="flex justify-end"><button onClick={() => download(`transfers-${ds.today}.csv`, transfersCsv(ds, transfers))} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><Download size={15} /> Download transfer list</button></div>}
           {a.plannerComparison && (
             <details className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
               <summary className="cursor-pointer select-none list-none font-medium text-blue-700 hover:text-blue-800">ⓘ How transfers are chosen</summary>

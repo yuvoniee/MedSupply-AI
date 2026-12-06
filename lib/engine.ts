@@ -9,7 +9,13 @@ import { addDays, daysBetween, haversineKm, round } from "./util.ts";
 
 export const HORIZON = 365;
 const Z80 = 1.28;
-const Z95 = 1.65;
+/**
+ * Safety factor. Calibrated on real pharmacy sales (npm run backtest:real): demand
+ * errors have heavier tails than a normal curve, so the textbook 1.65 under-protects.
+ * 2.5 gave fewer stock-out days than the rule of thumb while holding less stock.
+ * Essential medicines get extra protection.
+ */
+export const SAFETY_Z = 2.5, SAFETY_Z_ESSENTIAL = 3;
 export const MAX_KM = 80; // ambient transfers
 export const MAX_COLD_KM = 60; // 2–8 °C cool-box limit (~3 h door to door)
 const KM_PER_TRANSIT_DAY = 120;
@@ -369,7 +375,7 @@ function planProcurement(ds: Dataset, batches: Batch[], forecasts: Record<string
     const usable = Math.max(0, mine.reduce((a, b) => a + b.quantity, 0) - sim.expiredUnits); // includes stock in transit
     const L = m.leadTimeDays;
     const leadDemand = fc.slice(0, L).reduce((a, b) => a + b, 0);
-    const safety = Z95 * forecasts[k].rmse * Math.sqrt(L);
+    const safety = (m.essential ? SAFETY_Z_ESSENTIAL : SAFETY_Z) * forecasts[k].rmse * Math.sqrt(L);
     const reorderPoint = Math.ceil(leadDemand + safety);
     if (usable > reorderPoint) continue;
     const dos = sim.stockoutDay ?? HORIZON;

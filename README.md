@@ -120,3 +120,20 @@ Stock-out and outbreak alerts go by SMS through Twilio to each facility's pharma
 ## Works offline
 
 The app installs as a PWA. With no connection, pharmacists keep working on the last synced copy; changes wait in a queue ("Offline · 1 change waiting") and are merged with other people's changes when the connection returns.
+
+## Operations
+
+| Command | What it does |
+|---|---|
+| `npm run sms:test` | Checks the SMS setup; `npm run sms:test -- +91XXXXXXXXXX hi` sends one test alert |
+| `npm run backup` | Copies every table to `backups/YYYY-MM-DD.json` (gitignored). `-- --restore <file>` restores stock and usage |
+| `npm run import:pilot` | Checks a real facility's CSVs in `pilot/data/` (templates in `pilot/templates/`); `-- --apply` loads them |
+| `GET /api/health` | For uptime monitors: 200 when app and database are up; shows which features are configured, never keys |
+
+Browser errors are reported to `/api/log` and stored in `client_errors` (managers can read them).
+
+**Exports for district systems:** Orders → *Download indent (Excel)*, Transfers → *Download transfer list*, ⋯ → *Download stock report*. CSV with the usual indent / stock-return columns (facility and drug codes, DD-MM-YYYY dates), ready for Excel or an eAushadhi/DVDMS-style upload.
+
+**Languages and accessibility:** English and Hindi interface (⋯ → हिन्दी), Hindi SMS, high-contrast mode, Focus view, keyboard focus outlines, screen-reader labels on the map and stock grid, reduced motion respected.
+
+**Safety stock:** the safety factor is calibrated on the real pharmacy data (2.5, or 3 for essential medicines). The textbook 1.65 under-protects because real demand errors have heavier tails.

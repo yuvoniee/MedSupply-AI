@@ -98,13 +98,24 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     if (reuse && meta.today === prev.today) history = prev.history;
     else {
       const since = reuse ? prev.today : undefined;
-      // one query per facility, in parallel: large offsets are slow on the database
-      const parts = await Promise.all(facilities.map((f) => all<UsageRow>(() => {
-        const q = db.from("daily_usage").select("facility_id, medicine_id, day, units").eq("facility_id", f.id).order("day").order("medicine_id");
-        return since ? q.gte("day", since) : q;
-      })));
-      const key = (r: UsageRow) => `${r.day}|${r.facility_id}|${r.medicine_id}`;
-      const rows = parts.flat().sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0));
+      let rows: UsageRow[];
+      // compact form: one row per facility × medicine (see usage_series in schema.sql)
+      type Series = { facility_id: string; medicine_id: string; days: string[]; units: number[] };
+      const compact = await all<Series>(() => db.rpc("usage_series", { p_since: since ?? null })).then((data) => ({ data, error: null }), (error: Error) => ({ data: null, error }));
+      if (!compact.error) {
+        rows = [];
+        for (const r of (compact.data ?? []) as { facility_id: string; medicine_id: string; days: string[]; units: number[] }[])
+          r.days.forEach((day, i) => rows.push({ facility_id: r.facility_id, medicine_id: r.medicine_id, day, units: r.units[i] }));
+        rows.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+      } else {
+        // one query per facility, in parallel: large offsets are slow on the database
+        const parts = await Promise.all(facilities.map((f) => all<UsageRow>(() => {
+          const q = db.from("daily_usage").select("facility_id, medicine_id, day, units").eq("facility_id", f.id).order("day").order("medicine_id");
+          return since ? q.gte("day", since) : q;
+        })));
+        const key = (r: UsageRow) => `${r.day}|${r.facility_id}|${r.medicine_id}`;
+        rows = parts.flat().sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0));
+      }
       if (reuse) {
         history = structuredClone(prev.history);
         const add = buildHistory(facilities, medicines, meta.today, meta.history_days - prev.historyDays, rows);

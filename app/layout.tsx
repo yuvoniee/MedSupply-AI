@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import RegisterSW from "@/components/RegisterSW.tsx";
+import ErrorReporter from "@/components/ErrorReporter.tsx";
 
 export const metadata: Metadata = {
   title: "MedSupply AI · Medicine Supply Intelligence",
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("medsupply-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");if(localStorage.getItem("medsupply-hc")==="1")document.documentElement.classList.add("hc")}catch(e){}` }} /></head>
-      <body>{children}<RegisterSW /></body>
+      <body>{children}<RegisterSW /><ErrorReporter /></body>
     </html>
   );
 }

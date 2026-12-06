@@ -301,3 +301,31 @@ end $$;
 revoke all on function public.claim_alert, public.finish_alert, public.alert_recipients, public.set_my_alerts from public, anon, authenticated;
 grant execute on function public.claim_alert, public.finish_alert, public.set_my_alerts to authenticated;
 grant execute on function public.alert_recipients to service_role;
+
+-- ───────────────────────── Scaling: compact usage history ─────────────────────────
+-- One row per facility × medicine with the daily units as an array, instead of one
+-- row per day. ~90 rows instead of ~16,000 today; stays small as the network grows.
+-- security invoker: row-level security on daily_usage still applies.
+create or replace function public.usage_series(p_since date default null)
+returns table (facility_id text, medicine_id text, days date[], units int[])
+language sql stable security invoker set search_path = public as $$
+  select u.facility_id, u.medicine_id, array_agg(u.day order by u.day), array_agg(u.units order by u.day)
+  from public.daily_usage u
+  where p_since is null or u.day >= p_since
+  group by u.facility_id, u.medicine_id
+$$;
+revoke all on function public.usage_series from public, anon;
+grant execute on function public.usage_series to authenticated;
+
+-- ───────────────────────── Monitoring: client error log ─────────────────────────
+-- Written only by the server (service_role) from /api/log; managers can read it.
+create table if not exists public.client_errors (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  user_id uuid,
+  message text not null,
+  detail jsonb
+);
+alter table public.client_errors enable row level security;
+drop policy if exists read_errors on public.client_errors;
+create policy read_errors on public.client_errors for select to authenticated using (public.is_manager());

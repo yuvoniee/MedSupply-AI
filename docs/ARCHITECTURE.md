@@ -158,3 +158,11 @@ Live mode setup:
 - **Offline:** `public/sw.js` caches the app shell. `lib/cloud/useCloudSync.ts` keeps the last state and a pending change in localStorage; on reconnect, `rebase()` in `lib/cloud/mapping.ts` replays local batch changes on top of the server's when they don't overlap, otherwise the server wins and the user is told.
 - **Validation:** `scripts/backtest-real.ts` on public pharmacy sales; results in `data/real/backtest-results.json`, shown in the Forecast accuracy tab.
 - **Code layout:** `app/page.tsx` holds state and actions; each tab is in `components/tabs/`, sharing a `DashCtx`.
+
+## Hardening (scaling, security, operations)
+
+- **Scaling:** `usage_series()` returns one row per facility × medicine with daily units as arrays (~90 rows instead of ~16,000). The client falls back to paged per-facility queries if the function is missing.
+- **Security:** per-address rate limit on every API route (also in demo mode) plus the per-user limit; body size limits (64 KB, scans 6 MB); AI chat history capped; SMS alerts must match catalogue names and sane numbers; CSP, frame-blocking, nosniff, HSTS and Permissions-Policy headers; `npm audit` clean.
+- **Monitoring:** `/api/health`, `/api/log` → `client_errors`, server logs. **Backups:** `npm run backup` (schedule daily).
+- **Pilot data:** `scripts/import-pilot.mjs` validates and loads real CSV records; monthly totals are spread over days.
+- **Limits that remain:** rate limits are per server instance (use a shared store such as Upstash Redis on multi-instance hosting); no external penetration test yet.

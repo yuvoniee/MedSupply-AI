@@ -23,7 +23,9 @@ import AuthGate, { type CloudUser } from "@/components/AuthGate.tsx";
 import TeamPanel from "@/components/TeamPanel.tsx";
 import { useCloudSync } from "@/lib/cloud/useCloudSync.ts";
 import { authHeader } from "@/lib/cloud/client.ts";
-import { Bell, Check, Contrast, HeartPulse, LogOut, Moon, MoreHorizontal, Play, ScanLine, SlidersHorizontal, Sparkles, Sun, Target, Upload, Users, X } from "lucide-react";
+import { download, stockReportCsv } from "@/lib/exports.ts";
+import { Bell, Check, Contrast, Download, Languages, HeartPulse, LogOut, Moon, MoreHorizontal, Play, ScanLine, SlidersHorizontal, Sparkles, Sun, Target, Upload, Users, X } from "lucide-react";
+import { LangContext, type UiLang } from "@/lib/i18n.tsx";
 import FocusView from "@/components/FocusView.tsx";
 import Welcome from "@/components/Welcome.tsx";
 import MedicineDrawer from "@/components/MedicineDrawer.tsx";
@@ -55,6 +57,11 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const [demoBar, setDemoBar] = useState(false);
   const [dark, setDark] = useState(false);
   const [hc, setHc] = useState(false);
+  const [lang, setLang] = useState<UiLang>("en");
+  useEffect(() => { const l = localStorage.getItem("medsupply-lang"); if (l === "hi") setLang("hi"); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const tr = (en: string, hi: string) => (lang === "hi" ? hi : en);
+  const toggleLang = () => setLang((l) => { const n = l === "hi" ? "en" : "hi"; localStorage.setItem("medsupply-lang", n); return n; });
   const [focus, setFocus] = useState(false);
   useEffect(() => { setHc(document.documentElement.classList.contains("hc")); setFocus(localStorage.getItem("medsupply-focus") === "1"); }, []);
   const toggleHc = () => setHc((v) => { const n = !v; document.documentElement.classList.toggle("hc", n); localStorage.setItem("medsupply-hc", n ? "1" : "0"); return n; });
@@ -236,11 +243,11 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   useEffect(() => { if (demoStep !== null) DEMO[demoStep].go(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [demoStep]);
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: "overview", label: "Risk" },
-    { id: "transfers", label: "Transfers", count: transfers.length },
-    { id: "procurement", label: "Orders", count: procurement.length },
-    { id: "expiry", label: "Expiry", count: a.status.filter((s) => s.expiringUnits > 0).length },
-    { id: "impact", label: "Reports" },
+    { id: "overview", label: tr("Risk", "जोखिम") },
+    { id: "transfers", label: tr("Transfers", "ट्रांसफ़र"), count: transfers.length },
+    { id: "procurement", label: tr("Orders", "ऑर्डर"), count: procurement.length },
+    { id: "expiry", label: tr("Expiry", "एक्सपायरी"), count: a.status.filter((s) => s.expiringUnits > 0).length },
+    { id: "impact", label: tr("Reports", "रिपोर्ट") },
   ];
   const priorities = a.status.filter((s) => s.risk === "critical" || s.risk === "high").sort((x, y) => (y.pStockout7 ?? 0) - (x.pStockout7 ?? 0) || x.daysOfStock - y.daysOfStock);
   const [welcome, setWelcome] = useState(false);
@@ -251,7 +258,9 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   };
 
   return (
+    <LangContext.Provider value={lang}>
     <div className="min-h-screen pb-24">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-white">Skip to main content</a>
       {welcome && <Welcome critical={a.summary.criticalCount} transfers={transfers.length} onStart={() => { setWelcome(false); localStorage.setItem("medsupply-welcomed", "1"); }} />}
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
@@ -259,25 +268,25 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm"><HeartPulse size={22} strokeWidth={2.2} /></div>
             <div>
               <h1 className="text-lg font-semibold leading-tight">MedSupply AI</h1>
-              <p className="text-xs text-slate-500">{ds.facilities.length} facilities · today <span className="font-medium tabular text-slate-700">{ds.today}</span></p>
+              <p className="text-xs text-slate-500">{ds.facilities.length} {tr("facilities", "सुविधाएँ")} · {tr("today", "आज")} <span className="font-medium tabular text-slate-700">{ds.today}</span></p>
             </div>
           </div>
           <select value={facilityView} disabled={isPharmacist} onChange={(e) => { setFacilityView(e.target.value); setTab("overview"); }} aria-label="View as"
             className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium">
-            {!isPharmacist && <option value="">Network view · district manager</option>}
-            {ds.facilities.map((f) => <option key={f.id} value={f.id}>{f.name} · pharmacist</option>)}
+            {!isPharmacist && <option value="">{tr("Network view · district manager", "नेटवर्क दृश्य · ज़िला प्रबंधक")}</option>}
+            {ds.facilities.map((f) => <option key={f.id} value={f.id}>{f.name} · {tr("pharmacist", "फ़ार्मासिस्ट")}</option>)}
           </select>
           <div className="ml-auto flex w-full items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>*]:shrink-0">
-            {!facilityView && <button onClick={() => setFocus((v) => { localStorage.setItem("medsupply-focus", v ? "0" : "1"); return !v; })} aria-pressed={focus} title="Focus: only what needs a decision today" className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50 ${focus ? "!border-blue-600 !bg-blue-50 !text-blue-800" : ""}`}><Target size={16} /> Focus</button>}
-            <button onClick={() => { setAssistantOpen((o) => !o); setAssistantPrompt(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700"><Sparkles size={16} /> Ask AI</button>
-            <button onClick={() => setScanOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"><ScanLine size={16} /> Scan stock card</button>
+            {!facilityView && <button onClick={() => setFocus((v) => { localStorage.setItem("medsupply-focus", v ? "0" : "1"); return !v; })} aria-pressed={focus} title="Focus: only what needs a decision today" className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50 ${focus ? "!border-blue-600 !bg-blue-50 !text-blue-800" : ""}`}><Target size={16} /> {tr("Focus", "फ़ोकस")}</button>}
+            <button onClick={() => { setAssistantOpen((o) => !o); setAssistantPrompt(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700"><Sparkles size={16} /> {tr("Ask AI", "AI से पूछें")}</button>
+            <button onClick={() => setScanOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"><ScanLine size={16} /> {tr("Scan stock card", "स्टॉक कार्ड स्कैन")}</button>
             <button onClick={() => { setSmsOpen((o) => !o); setSmsUnread(0); }} className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50">
-              <Bell size={16} /> Alerts{smsUnread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{smsUnread}</span>}
+              <Bell size={16} /> {tr("Alerts", "अलर्ट")}{smsUnread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{smsUnread}</span>}
             </button>
             {undo.length > 0 && <button onClick={undoLast} title={`Undo: ${undo[undo.length - 1].label}`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">↶ Undo</button>}
             {cloud && (
               <span title={sync.state === "synced" ? "All changes saved to the shared database" : sync.pending ? `Saved on this device at ${new Date(sync.pending.at).toLocaleTimeString()}; it will be sent when the connection returns` : sync.state} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${sync.state === "synced" ? "bg-emerald-50 text-emerald-700" : sync.state === "saving" || sync.state === "loading" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}>
-                <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? "Live" : sync.state === "saving" ? "Saving…" : sync.state === "loading" ? "Loading…" : sync.pending ? "Offline · 1 change waiting" : "Offline"}
+                <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? tr("Live", "लाइव") : sync.state === "saving" ? tr("Saving…", "सेव हो रहा है…") : sync.state === "loading" ? tr("Loading…", "लोड हो रहा है…") : sync.pending ? tr("Offline · 1 change waiting", "ऑफ़लाइन · 1 बदलाव बाकी") : tr("Offline", "ऑफ़लाइन")}
               </span>
             )}
             <button onClick={toggleTheme} title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle dark mode" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
@@ -286,10 +295,12 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
               {menuOpen && <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />}
               {menuOpen && (
                 <div onClick={() => setMenuOpen(false)} className="absolute right-0 top-10 z-30 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl">
-                  {!isPharmacist && <button onClick={() => setImportOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Upload size={16} className="text-slate-500" /> Import CSV</button>}
-                  <button onClick={toggleHc} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Contrast size={16} className="text-slate-500" /> <span className="flex-1">High contrast</span>{hc && <Check size={16} className="text-blue-600" />}</button>
-                  {cloud && <button onClick={() => setTeamOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Users size={16} className="text-slate-500" /> Team · {sync.online.length} online</button>}
-                  {cloud && <button onClick={cloud.signOut} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50 border-t border-slate-100 text-slate-600"><LogOut size={16} className="text-slate-500" /> Sign out ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>}
+                  {!isPharmacist && <button onClick={() => setImportOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Upload size={16} className="text-slate-500" /> {tr("Import CSV", "CSV आयात करें")}</button>}
+                  <button onClick={() => download(`stock-report-${ds.today}.csv`, stockReportCsv(ds))} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Download size={16} className="text-slate-500" /> {tr("Download stock report", "स्टॉक रिपोर्ट डाउनलोड")}</button>
+                  <button onClick={toggleLang} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Languages size={16} className="text-slate-500" /> <span className="flex-1">{lang === "hi" ? "English" : "हिन्दी"}</span></button>
+                  <button onClick={toggleHc} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Contrast size={16} className="text-slate-500" /> <span className="flex-1">{tr("High contrast", "हाई कॉन्ट्रास्ट")}</span>{hc && <Check size={16} className="text-blue-600" />}</button>
+                  {cloud && <button onClick={() => setTeamOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Users size={16} className="text-slate-500" /> {tr("Team", "टीम")} · {sync.online.length} {tr("online", "ऑनलाइन")}</button>}
+                  {cloud && <button onClick={cloud.signOut} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50 border-t border-slate-100 text-slate-600"><LogOut size={16} className="text-slate-500" /> {tr("Sign out", "साइन आउट")} ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>}
                   {!cloud && isPharmacist && <div className="px-4 py-2 text-slate-400">Nothing here</div>}
                 </div>
               )}
@@ -297,33 +308,33 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
           </div>
         </div>
         {whatIfLabel && (
-          <div className="border-t border-red-100 bg-red-50 px-6 py-1.5 text-center text-xs text-red-700">
+          <div role="status" className="border-t border-red-100 bg-red-50 px-6 py-1.5 text-center text-xs text-red-700">
             What-if scenario active: {whatIfLabel} <button onClick={() => { setMult(1); setOverrides({}); }} className="ml-2 underline">clear</button>
           </div>
         )}
         {sync.notice && (
-          <div className="border-t border-amber-200 bg-amber-50 px-6 py-1.5 text-center text-xs text-amber-900">{sync.notice} <button onClick={sync.clearNotice} className="ml-2 underline">dismiss</button></div>
+          <div role="alert" className="border-t border-amber-200 bg-amber-50 px-6 py-1.5 text-center text-xs text-amber-900">{sync.notice} <button onClick={sync.clearNotice} className="ml-2 underline">dismiss</button></div>
         )}
       </header>
-      {cloud && sync.state === "loading" && <div className="fixed inset-0 z-50 grid place-items-center bg-white text-sm text-slate-500">Loading the live network…</div>}
+      {cloud && sync.state === "loading" && <div className="fixed inset-0 z-50 grid place-items-center bg-white text-sm text-slate-500">{tr("Loading the live network…", "लाइव नेटवर्क लोड हो रहा है…")}</div>}
 
       {!isPharmacist && (
         <div className="fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] overflow-x-auto whitespace-nowrap items-center gap-2 rounded-full border border-slate-200 bg-white/95 p-1 text-sm opacity-80 shadow-lg backdrop-blur hover:opacity-100">
           <button onClick={() => setDemoBar((o) => !o)} aria-label="Demo controls" title={demoBar ? "Hide demo controls" : "Demo controls: simulate days, what-if, guided demo"} className="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800">{demoBar ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>
           {demoBar && <>
             <label className="flex items-center gap-2 px-1" title="What-if: scale all future demand, e.g. an outbreak">
-              <span className="text-slate-500">What-if</span>
+              <span className="text-slate-500">{tr("What-if", "क्या-अगर")}</span>
               <input type="range" min={0.7} max={2} step={0.1} value={mult} onChange={(e) => setMult(+e.target.value)} className="w-20 accent-blue-600" />
               <span className={`w-9 font-medium tabular ${mult > 1 ? "text-red-600" : ""}`}>×{mult.toFixed(1)}</span>
             </label>
-            <button onClick={() => advance(1)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">+1 day</button>
-            <button onClick={() => advance(7)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">+7 days</button>
-            <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg bg-violet-50 px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-100"><Play size={13} className="mr-1 inline" />Guided demo</button>
-            <button onClick={reset} title={cloud ? "Reload the starting stock for everyone (manager only)" : undefined} className="px-1 text-slate-500 hover:text-slate-900">Reset</button>
+            <button onClick={() => advance(1)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">{tr("+1 day", "+1 दिन")}</button>
+            <button onClick={() => advance(7)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">{tr("+7 days", "+7 दिन")}</button>
+            <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg bg-violet-50 px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-100"><Play size={13} className="mr-1 inline" />{tr("Guided demo", "डेमो")}</button>
+            <button onClick={reset} title={cloud ? "Reload the starting stock for everyone (manager only)" : undefined} className="px-1 text-slate-500 hover:text-slate-900">{tr("Reset", "रीसेट")}</button>
           </>}
         </div>
       )}
-      <main className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
         {facilityView ? (
           <FacilityView ds={ds} a={view} facilityId={facilityView}
             onOpen={(m) => setSelected({ f: facilityView, m })}
@@ -335,17 +346,18 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
           <FocusView ctx={ctx} onExit={() => { setFocus(false); localStorage.setItem("medsupply-focus", "0"); }} />
         ) : (<>
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <Kpi label="Critical (≤7 days)" value={a.summary.criticalCount} tone={a.summary.criticalCount ? "red" : "green"} />
-          <Kpi label="High risk (inside lead time)" value={a.summary.highCount} tone={a.summary.highCount ? "orange" : "green"} />
-          <Kpi label="Stock expiring unused" value={money(a.summary.valueAtRiskOfExpiry)} sub={`${a.summary.unitsAtRiskOfExpiry.toLocaleString()} units`} tone="amber" />
-          <Kpi label="Forecast accuracy" value={`${Math.round((1 - a.summary.forecastWape) * 100)}%`} sub={`naive: ${Math.round((1 - a.summary.baselineWape) * 100)}%`} tone="blue" />
-          <Kpi label="Stock-outs prevented" value={prevented.stockouts} sub="by approved transfers" tone="green" />
-          <Kpi label="Waste avoided" value={money(prevented.wasteValue)} sub={`${prevented.wasteUnits} units`} tone="green" />
+          <Kpi label={tr("Critical (≤7 days)", "गंभीर (≤7 दिन)")} value={a.summary.criticalCount} tone={a.summary.criticalCount ? "red" : "green"} />
+          <Kpi label={tr("High risk (inside lead time)", "उच्च जोखिम (लीड टाइम के भीतर)")} value={a.summary.highCount} tone={a.summary.highCount ? "orange" : "green"} />
+          <Kpi label={tr("Stock expiring unused", "बेकार एक्सपायर होने वाला स्टॉक")} value={money(a.summary.valueAtRiskOfExpiry)} sub={`${a.summary.unitsAtRiskOfExpiry.toLocaleString()} ${tr("units", "यूनिट")}`} tone="amber" />
+          <Kpi label={tr("Forecast accuracy", "अनुमान की सटीकता")} value={`${Math.round((1 - a.summary.forecastWape) * 100)}%`} sub={`${tr("naive", "सामान्य")}: ${Math.round((1 - a.summary.baselineWape) * 100)}%`} tone="blue" />
+          <Kpi label={tr("Stock-outs prevented", "रोकी गई कमी")} value={prevented.stockouts} sub={tr("by approved transfers", "स्वीकृत ट्रांसफ़र से")} tone="green" />
+          <Kpi label={tr("Waste avoided", "बचाई गई बर्बादी")} value={money(prevented.wasteValue)} sub={`${prevented.wasteUnits} ${tr("units", "यूनिट")}`} tone="green" />
         </section>
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200">
+        <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-b border-slate-200">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
+              aria-current={(tab === t.id || (t.id === "impact" && isReport)) ? "page" : undefined}
               className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${(tab === t.id || (t.id === "impact" && isReport)) ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
               {t.label}{t.count ? <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{t.count}</span> : null}
             </button>
@@ -354,7 +366,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
 
         {isReport && (
           <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm w-fit">
-            {([["impact", "Impact"], ["accuracy", "Forecast accuracy"], ["log", cloud ? "Audit log" : "Decision log"]] as const).map(([id, label]) => (
+            {([["impact", tr("Impact", "प्रभाव")], ["accuracy", tr("Forecast accuracy", "अनुमान की सटीकता")], ["log", cloud ? tr("Audit log", "ऑडिट लॉग") : tr("Decision log", "निर्णय लॉग")]] as const).map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-1 font-medium ${tab === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{label}</button>
             ))}
           </div>
@@ -441,5 +453,6 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
         </div>
       )}
     </div>
+    </LangContext.Provider>
   );
 }

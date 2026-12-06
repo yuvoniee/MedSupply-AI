@@ -22,8 +22,10 @@ export default function NetworkMap({ ds, a, onSelectFacility, highlightRun }: {
   const outbreakAt = new Set(a.outbreaks.filter((o) => o.cluster).flatMap((o) => o.facilityIds));
   const kmPerPx = (111 * (maxLat - minLat)) / (H - 2 * pad);
 
+  // screen readers get a sentence per facility instead of a picture
+  const summary = ds.facilities.map((f) => `${f.name}: worst risk ${worst(f.id)}${outbreakAt.has(f.id) ? ", possible outbreak" : ""}`).join(". ");
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={`Map of ${ds.facilities.length} facilities. ${summary}.`}>
       <defs>
         <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="var(--color-slate-200)" strokeWidth="0.6" /></pattern>
         <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569" /></marker>

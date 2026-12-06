@@ -19,9 +19,9 @@
     "bandCoverage80": 0.797,
     "policy": {
       "medsupply": {
-        "stockoutDays": 113,
-        "fillRate": 0.9568,
-        "avgStock": 465.5
+        "stockoutDays": 47,
+        "fillRate": 0.9755,
+        "avgStock": 581.7
       },
       "ruleOfThumb": {
         "stockoutDays": 61,
@@ -257,9 +257,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 14,
-          "fillRate": 0.967,
-          "avgStock": 36.4
+          "stockoutDays": 7,
+          "fillRate": 0.986,
+          "avgStock": 45.3
         },
         "ruleOfThumb": {
           "stockoutDays": 0,
@@ -282,9 +282,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 19,
-          "fillRate": 0.943,
-          "avgStock": 29.7
+          "stockoutDays": 9,
+          "fillRate": 0.971,
+          "avgStock": 36.9
         },
         "ruleOfThumb": {
           "stockoutDays": 9,
@@ -307,9 +307,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 13,
-          "fillRate": 0.971,
-          "avgStock": 26.4
+          "stockoutDays": 3,
+          "fillRate": 0.989,
+          "avgStock": 33
         },
         "ruleOfThumb": {
           "stockoutDays": 3,
@@ -332,9 +332,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 16,
-          "fillRate": 0.95,
-          "avgStock": 186
+          "stockoutDays": 11,
+          "fillRate": 0.964,
+          "avgStock": 228.9
         },
         "ruleOfThumb": {
           "stockoutDays": 5,
@@ -356,9 +356,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 16,
-          "fillRate": 0.965,
-          "avgStock": 56.7
+          "stockoutDays": 8,
+          "fillRate": 0.985,
+          "avgStock": 69.4
         },
         "ruleOfThumb": {
           "stockoutDays": 2,
@@ -381,9 +381,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 4,
-          "fillRate": 0.982,
-          "avgStock": 13.5
+          "stockoutDays": 1,
+          "fillRate": 0.997,
+          "avgStock": 17.7
         },
         "ruleOfThumb": {
           "stockoutDays": 12,
@@ -406,9 +406,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 16,
-          "fillRate": 0.967,
-          "avgStock": 88.3
+          "stockoutDays": 1,
+          "fillRate": 0.999,
+          "avgStock": 114.5
         },
         "ruleOfThumb": {
           "stockoutDays": 19,
@@ -431,9 +431,9 @@
       },
       "policy": {
         "medsupply": {
-          "stockoutDays": 15,
-          "fillRate": 0.955,
-          "avgStock": 28.5
+          "stockoutDays": 7,
+          "fillRate": 0.972,
+          "avgStock": 36
         },
         "ruleOfThumb": {
           "stockoutDays": 11,

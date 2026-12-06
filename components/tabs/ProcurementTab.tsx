@@ -2,12 +2,15 @@
 /** Purchase orders to place, and stock already on its way. */
 import { daysBetween } from "@/lib/util.ts";
 import { money, Pill, Table } from "@/components/ui.tsx";
+import { Download } from "lucide-react";
+import { download, indentCsv } from "@/lib/exports.ts";
 import type { DashCtx } from "./context.ts";
 
 export default function ProcurementTab({ ctx }: { ctx: DashCtx }) {
-  const { ds, F, M, procurement, inTransit, select, placeOrder } = ctx;
+  const { ds, a, F, M, procurement, inTransit, select, placeOrder } = ctx;
   return (
     <>
+      {procurement.length > 0 && <div className="flex justify-end"><button onClick={() => download(`indent-${ds.today}.csv`, indentCsv(ds, procurement, a.status))} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><Download size={15} /> Download indent (Excel)</button></div>}
       <Table empty="No purchases needed: stock, transit and transfers cover the forecast."
         head={["Urgency", "Facility", "Medicine", "Order qty", "Order by", "Reorder point", "Cost", ""]}
         rows={procurement.map((p) => [
