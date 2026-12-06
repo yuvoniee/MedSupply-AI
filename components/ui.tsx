@@ -19,12 +19,13 @@ export const pct = (p?: number) => (p === undefined ? "—" : `${Math.round(p * 
 export const days = (d: number) => (d >= 90 ? "90+" : String(d));
 
 export function Kpi({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone: "red" | "orange" | "amber" | "blue" | "green" }) {
-  const c = { red: "text-red-600", orange: "text-orange-600", amber: "text-amber-700", blue: "text-blue-700", green: "text-emerald-700" }[tone];
+  const c = { red: "text-red-700", orange: "text-orange-700", amber: "text-amber-700", blue: "text-blue-700", green: "text-emerald-700" }[tone];
+  const dot = { red: "bg-red-500", orange: "bg-orange-500", amber: "bg-amber-500", blue: "bg-blue-500", green: "bg-emerald-500" }[tone];
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular ${c}`}>{value}</div>
-      {sub && <div className="text-xs text-slate-400">{sub}</div>}
+    <div className="rounded-xl bg-white px-4 py-3.5">
+      <div className="flex items-center gap-2 text-[0.8rem] font-medium text-slate-500"><span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />{label}</div>
+      <div className={`mt-1.5 text-[1.7rem] font-semibold leading-none tracking-tight tabular ${c}`}>{value}</div>
+      {sub && <div className="mt-1.5 text-xs text-slate-500">{sub}</div>}
     </div>
   );
 }

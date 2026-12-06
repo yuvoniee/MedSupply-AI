@@ -1,8 +1,13 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Medical theme: calm teal accents on a soft mint-grey base. "blue" utilities are mapped to teal. */
 @theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --color-slate-50: #f5f9f8; --color-slate-100: #e9f0ee; --color-slate-200: #d6e1de; --color-slate-300: #b7c6c2;
+  --color-slate-400: #5d6e69; --color-slate-500: #4a5a56; --color-slate-600: #3a4844; --color-slate-700: #2a3633;
+  --color-slate-800: #1c2624; --color-slate-900: #0f1917;
   --color-blue-50: #effaf8;
   --color-blue-100: #d4f1ec;
   --color-blue-200: #a9e3d9;
@@ -21,10 +26,11 @@
   color-scheme: dark;
   --color-slate-50: #0d1514;
   --color-slate-100: #16201f;
-  --color-slate-200: #23302e;
-  --color-slate-300: #34433f;
-  --color-slate-400: #62756f;
-  --color-slate-500: #8ea19c;
+  --color-slate-200: #2b3a37;
+  --color-slate-300: #415350;
+  --color-slate-400: #a2b3ae;
+  --color-slate-500: #b6c4c0;
+  --color-slate-600: #c8d4d0;
  
   --color-slate-700: #c9d5d2;
   --color-slate-800: #dde6e3;
@@ -53,7 +59,8 @@
 .dark .shadow-2xl, .dark .shadow-lg { box-shadow: 0 10px 40px rgb(0 0 0 / .55); }
 .dark svg text { fill: currentColor; }
 
-body { background: var(--page); @apply text-slate-900 antialiased; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; transition: background-color .2s; }
+body { background: var(--page); @apply text-slate-900 antialiased; font-family: var(--font-sans); font-feature-settings: "cv11", "ss01", "tnum" 0; letter-spacing: -0.006em; transition: background-color .25s ease; }
+h1, h2, h3 { letter-spacing: -0.02em; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 @keyframes flow { to { stroke-dashoffset: -24; } }
@@ -61,3 +68,38 @@ body { background: var(--page); @apply text-slate-900 antialiased; font-family: 
 @keyframes pulse-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.6); } }
 .outbreak-pulse { transform-box: fill-box; transform-origin: center; animation: pulse-ring 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .route-flow, .outbreak-pulse { animation: none; } }
+
+/* ── Readable sizes: nothing below ~11.5px, even on low-DPI screens ── */
+.text-xs { font-size: 0.78rem; line-height: 1.15rem; }
+[class~="text-[10px]"], [class~="text-[11px]"] { font-size: 0.72rem !important; }
+
+/* ── Surfaces: soft depth instead of flat outlines ── */
+[class~="rounded-xl"][class~="bg-white"], [class~="rounded-2xl"][class~="bg-white"] {
+  box-shadow: 0 1px 2px rgb(15 40 36 / .05), 0 6px 20px -10px rgb(15 40 36 / .14);
+}
+.dark [class~="rounded-xl"][class~="bg-white"], .dark [class~="rounded-2xl"][class~="bg-white"] {
+  box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 24px -12px rgb(0 0 0 / .6);
+}
+
+/* ── Motion: short, calm, and off for people who ask for less ── */
+button, a, summary, select, input { transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease, opacity .15s ease; }
+button:active:not(:disabled) { transform: scale(.97); }
+main > section, main > div, main > nav + * { animation: rise .32s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+details > summary::-webkit-details-marker { display: none; }
+details[open] > :not(summary) { animation: rise .25s ease both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── Keyboard focus that is always visible ── */
+:focus-visible { outline: 2.5px solid var(--color-blue-500); outline-offset: 2px; border-radius: 8px; }
+
+/* ── High contrast: for washed-out monitors, sunlight, low vision.
+      On automatically when the OS asks for more contrast; also a manual toggle. ── */
+.hc { --color-slate-200: #9fb1ac; --color-slate-300: #7d918b; --color-slate-400: #33413d; --color-slate-500: #26322f; --color-slate-600: #1b2523; }
+.hc.dark { --color-slate-200: #5d716c; --color-slate-300: #7b8f8a; --color-slate-400: #d3dedb; --color-slate-500: #e2eae8; --color-slate-600: #eef3f2; }
+.hc body { font-weight: 450; }
+.hc [class~="border"] { border-width: 1.5px; }
+@media (prefers-contrast: more) {
+  :root:not(.dark) { --color-slate-200: #9fb1ac; --color-slate-400: #33413d; --color-slate-500: #26322f; }
+  .dark { --color-slate-200: #5d716c; --color-slate-400: #d3dedb; --color-slate-500: #e2eae8; }
+}

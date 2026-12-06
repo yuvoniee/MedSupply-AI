@@ -23,6 +23,8 @@ import AuthGate, { type CloudUser } from "@/components/AuthGate.tsx";
 import TeamPanel from "@/components/TeamPanel.tsx";
 import { useCloudSync } from "@/lib/cloud/useCloudSync.ts";
 import { authHeader } from "@/lib/cloud/client.ts";
+import { Bell, Check, Contrast, HeartPulse, LogOut, Moon, MoreHorizontal, Play, ScanLine, SlidersHorizontal, Sparkles, Sun, Target, Upload, Users, X } from "lucide-react";
+import FocusView from "@/components/FocusView.tsx";
 import Welcome from "@/components/Welcome.tsx";
 import MedicineDrawer from "@/components/MedicineDrawer.tsx";
 import OverviewTab from "@/components/tabs/OverviewTab.tsx";
@@ -52,6 +54,10 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [demoBar, setDemoBar] = useState(false);
   const [dark, setDark] = useState(false);
+  const [hc, setHc] = useState(false);
+  const [focus, setFocus] = useState(false);
+  useEffect(() => { setHc(document.documentElement.classList.contains("hc")); setFocus(localStorage.getItem("medsupply-focus") === "1"); }, []);
+  const toggleHc = () => setHc((v) => { const n = !v; document.documentElement.classList.toggle("hc", n); localStorage.setItem("medsupply-hc", n ? "1" : "0"); return n; });
   useEffect(() => { setDark(document.documentElement.classList.contains("dark")); }, []);
   const toggleTheme = () => setDark((d) => { const n = !d; document.documentElement.classList.toggle("dark", n); localStorage.setItem("medsupply-theme", n ? "dark" : "light"); return n; });
   const [selected, setSelected] = useState<{ f: string; m: string } | null>(null);
@@ -250,7 +256,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-blue-600 text-lg font-bold text-white">℞</div>
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm"><HeartPulse size={22} strokeWidth={2.2} /></div>
             <div>
               <h1 className="text-lg font-semibold leading-tight">MedSupply AI</h1>
               <p className="text-xs text-slate-500">{ds.facilities.length} facilities · today <span className="font-medium tabular text-slate-700">{ds.today}</span></p>
@@ -258,14 +264,15 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
           </div>
           <select value={facilityView} disabled={isPharmacist} onChange={(e) => { setFacilityView(e.target.value); setTab("overview"); }} aria-label="View as"
             className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium">
-            {!isPharmacist && <option value="">🏥 Network view (district manager)</option>}
-            {ds.facilities.map((f) => <option key={f.id} value={f.id}>💊 {f.name} (pharmacist)</option>)}
+            {!isPharmacist && <option value="">Network view · district manager</option>}
+            {ds.facilities.map((f) => <option key={f.id} value={f.id}>{f.name} · pharmacist</option>)}
           </select>
           <div className="ml-auto flex w-full items-center gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>*]:shrink-0">
-            <button onClick={() => { setAssistantOpen((o) => !o); setAssistantPrompt(null); }} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">✦ Ask AI</button>
-            <button onClick={() => setScanOpen(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">📷 Scan stock card</button>
-            <button onClick={() => { setSmsOpen((o) => !o); setSmsUnread(0); }} className="relative rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
-              📱 Alerts{smsUnread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{smsUnread}</span>}
+            {!facilityView && <button onClick={() => setFocus((v) => { localStorage.setItem("medsupply-focus", v ? "0" : "1"); return !v; })} aria-pressed={focus} title="Focus: only what needs a decision today" className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50 ${focus ? "!border-blue-600 !bg-blue-50 !text-blue-800" : ""}`}><Target size={16} /> Focus</button>}
+            <button onClick={() => { setAssistantOpen((o) => !o); setAssistantPrompt(null); }} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700"><Sparkles size={16} /> Ask AI</button>
+            <button onClick={() => setScanOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"><ScanLine size={16} /> Scan stock card</button>
+            <button onClick={() => { setSmsOpen((o) => !o); setSmsUnread(0); }} className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50">
+              <Bell size={16} /> Alerts{smsUnread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{smsUnread}</span>}
             </button>
             {undo.length > 0 && <button onClick={undoLast} title={`Undo: ${undo[undo.length - 1].label}`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">↶ Undo</button>}
             {cloud && (
@@ -273,15 +280,16 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
                 <span className={`h-2 w-2 rounded-full ${sync.state === "synced" ? "bg-emerald-500" : sync.state === "saving" || sync.state === "loading" ? "animate-pulse bg-blue-500" : "bg-red-500"}`} />{sync.state === "synced" ? "Live" : sync.state === "saving" ? "Saving…" : sync.state === "loading" ? "Loading…" : sync.pending ? "Offline · 1 change waiting" : "Offline"}
               </span>
             )}
-            <button onClick={toggleTheme} title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle dark mode" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm hover:bg-slate-50">{dark ? "☀" : "☾"}</button>
+            <button onClick={toggleTheme} title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-label="Toggle dark mode" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
             <div className="relative">
-              <button onClick={() => setMenuOpen((o) => !o)} aria-label="More" className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 hover:bg-slate-50">⋯</button>
+              <button onClick={() => setMenuOpen((o) => !o)} aria-label="More" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900"><MoreHorizontal size={18} /></button>
               {menuOpen && <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />}
               {menuOpen && (
-                <div onClick={() => setMenuOpen(false)} className="absolute right-0 top-10 z-30 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-lg">
-                  {!isPharmacist && <button onClick={() => setImportOpen(true)} className="block w-full px-4 py-2 text-left hover:bg-slate-50">⬆ Import CSV</button>}
-                  {cloud && <button onClick={() => setTeamOpen(true)} className="block w-full px-4 py-2 text-left hover:bg-slate-50">👥 Team · {sync.online.length} online</button>}
-                  {cloud && <button onClick={cloud.signOut} className="block w-full border-t border-slate-100 px-4 py-2 text-left text-slate-600 hover:bg-slate-50">Sign out ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>}
+                <div onClick={() => setMenuOpen(false)} className="absolute right-0 top-10 z-30 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl">
+                  {!isPharmacist && <button onClick={() => setImportOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Upload size={16} className="text-slate-500" /> Import CSV</button>}
+                  <button onClick={toggleHc} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Contrast size={16} className="text-slate-500" /> <span className="flex-1">High contrast</span>{hc && <Check size={16} className="text-blue-600" />}</button>
+                  {cloud && <button onClick={() => setTeamOpen(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50"><Users size={16} className="text-slate-500" /> Team · {sync.online.length} online</button>}
+                  {cloud && <button onClick={cloud.signOut} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-slate-50 border-t border-slate-100 text-slate-600"><LogOut size={16} className="text-slate-500" /> Sign out ({cloud.profile.full_name?.split(" ")[0] ?? cloud.profile.email})</button>}
                   {!cloud && isPharmacist && <div className="px-4 py-2 text-slate-400">Nothing here</div>}
                 </div>
               )}
@@ -301,7 +309,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
 
       {!isPharmacist && (
         <div className="fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] overflow-x-auto whitespace-nowrap items-center gap-2 rounded-full border border-slate-200 bg-white/95 p-1 text-sm opacity-80 shadow-lg backdrop-blur hover:opacity-100">
-          <button onClick={() => setDemoBar((o) => !o)} aria-label="Demo controls" title={demoBar ? "Hide demo controls" : "Demo controls: simulate days, what-if, guided demo"} className="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800">{demoBar ? "×" : "⚙"}</button>
+          <button onClick={() => setDemoBar((o) => !o)} aria-label="Demo controls" title={demoBar ? "Hide demo controls" : "Demo controls: simulate days, what-if, guided demo"} className="grid h-8 w-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800">{demoBar ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>
           {demoBar && <>
             <label className="flex items-center gap-2 px-1" title="What-if: scale all future demand, e.g. an outbreak">
               <span className="text-slate-500">What-if</span>
@@ -310,7 +318,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
             </label>
             <button onClick={() => advance(1)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">+1 day</button>
             <button onClick={() => advance(7)} className="rounded-lg border border-slate-300 px-2.5 py-1 hover:bg-slate-50">+7 days</button>
-            <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg bg-violet-50 px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-100">▶ Guided demo</button>
+            <button onClick={() => setDemoStep(demoStep === null ? 0 : null)} className="rounded-lg bg-violet-50 px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-100"><Play size={13} className="mr-1 inline" />Guided demo</button>
             <button onClick={reset} title={cloud ? "Reload the starting stock for everyone (manager only)" : undefined} className="px-1 text-slate-500 hover:text-slate-900">Reset</button>
           </>}
         </div>
@@ -323,6 +331,8 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
             onOrder={(p) => placeOrder(p.facilityId, p.medicineId, p.quantity)}
             onScan={() => setScanOpen(true)}
             onAsk={() => { setAssistantOpen(true); setAssistantPrompt(null); }} />
+        ) : focus ? (
+          <FocusView ctx={ctx} onExit={() => { setFocus(false); localStorage.setItem("medsupply-focus", "0"); }} />
         ) : (<>
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <Kpi label="Critical (≤7 days)" value={a.summary.criticalCount} tone={a.summary.criticalCount ? "red" : "green"} />

@@ -25,7 +25,7 @@ export default function NetworkMap({ ds, a, onSelectFacility, highlightRun }: {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full">
       <defs>
-        <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#e2e8f0" strokeWidth="0.6" /></pattern>
+        <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="var(--color-slate-200)" strokeWidth="0.6" /></pattern>
         <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569" /></marker>
         <marker id="arrowc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0284c7" /></marker>
       </defs>
@@ -51,15 +51,15 @@ export default function NetworkMap({ ds, a, onSelectFacility, highlightRun }: {
             {outbreakAt.has(f.id) && <circle cx={x} cy={y} r={r + 6} fill="none" stroke="#dc2626" strokeWidth="2" className="outbreak-pulse" />}
             <circle cx={x} cy={y} r={r} fill={RISK_FILL[risk]} stroke="white" strokeWidth="2.5" />
             <text x={x} y={y + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="white">{f.type === "Hospital" ? "H" : f.type === "Clinic" ? "C" : "HC"}</text>
-            <text x={x} y={y + r + 13} textAnchor="middle" fontSize="10" fill="#334155" fontWeight="600">{f.name.split(" ").slice(0, 2).join(" ")}</text>
+            <text x={x} y={y + r + 13} textAnchor="middle" fontSize="10" fill="var(--color-slate-700)" fontWeight="600">{f.name.split(" ").slice(0, 2).join(" ")}</text>
             {f.coldStorage ? <text x={x + r - 1} y={y - r + 3} fontSize="10">❄</text> : null}
             <title>{`${f.name}: worst risk ${risk}${f.coldStorage ? ", has pharmacy fridge" : ", no fridge"}`}</title>
           </g>
         );
       })}
       <g transform={`translate(${W - 90} ${H - 16})`}>
-        <line x1="0" x2={10 / kmPerPx} y1="0" y2="0" stroke="#64748b" strokeWidth="2" />
-        <text x={10 / kmPerPx / 2} y="-4" textAnchor="middle" fontSize="9" fill="#64748b">10 km</text>
+        <line x1="0" x2={10 / kmPerPx} y1="0" y2="0" stroke="var(--color-slate-500)" strokeWidth="2" />
+        <text x={10 / kmPerPx / 2} y="-4" textAnchor="middle" fontSize="9" fill="var(--color-slate-500)">10 km</text>
       </g>
     </svg>
   );
