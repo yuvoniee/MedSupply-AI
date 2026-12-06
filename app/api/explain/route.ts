@@ -28,15 +28,24 @@ export interface ExplainContext {
   proposedTransfers: { from: string; to: string; quantity: number; distanceKm: number; daysOfStockBefore: number; daysOfStockAfter: number; wasteAvoidedUnits: number }[];
   purchaseRecommendation: { quantity: number; orderBy: string; cost: number } | null;
   whatIfDemandMultiplier: number;
+  inTransit: number;
+  chanceOfStockoutWithin7Days: string | null;
+  chanceOfStockoutBeforeNewOrderArrives: string | null;
+  pessimisticDaysOfStock: number | null; // 10th percentile of simulated futures
+  forecastMethod: string;
+  forecastBacktestError: string;
+  coldChain: boolean;
+  facilityHasFridge: boolean;
+  outbreakSignal: string | null;
 }
 
 const SYSTEM = `You are the decision-support assistant inside MedSupply AI, a medicine supply-chain platform used by hospital pharmacists and supply managers.
 You receive facts that the platform's forecasting engine has already computed. Use only those numbers; never invent or recalculate figures.
 Write for a busy pharmacist: plain English, no jargon, no markdown headings, no bullet symbols other than "•".
 Structure your answer as exactly four short labelled parts, each on its own line(s):
-Why: the cause of the risk (demand trend, low stock, lead time vs days left, expiry).
+Why: the cause of the risk (demand trend, low stock, lead time vs days left, expiry, outbreak signal). Mention the stock-out probability when given.
 Who is affected: this facility and any others in the network that matter.
-Recommended action: the specific transfer and/or purchase, with quantities and dates.
+Recommended action: the specific transfer and/or purchase, with quantities and dates. Mention cold-chain handling if coldChain is true.
 If no action: what happens and when.
 Keep it under 130 words. If the risk is low and nothing needs doing, say so in one or two sentences instead.`;
 
@@ -47,7 +56,7 @@ function fallback(c: ExplainContext): string {
     : `${c.onHand} units on hand covers about ${c.daysOfStock} days at ${c.avgDailyUse}/day`;
   const lines = [
     `Why: ${c.facility} is at ${c.risk} risk for ${c.medicine} because ${why}, while supplier lead time is ${c.leadTimeDays} days.`,
-    `Who is affected: ${c.facility}${c.stockoutDate ? `, stock-out expected ${c.stockoutDate}` : ""}.`,
+    `Who is affected: ${c.facility}${c.stockoutDate ? `, stock-out expected ${c.stockoutDate}` : ""}${c.chanceOfStockoutWithin7Days ? ` (${c.chanceOfStockoutWithin7Days} chance within 7 days)` : ""}.`,
     t
       ? `Recommended action: transfer ${t.quantity} units from ${t.from} (${t.distanceKm} km), lifting cover from ${t.daysOfStockBefore} to ${t.daysOfStockAfter} days${t.wasteAvoidedUnits ? ` and saving ${t.wasteAvoidedUnits} units from expiry` : ""}.`
       : c.purchaseRecommendation

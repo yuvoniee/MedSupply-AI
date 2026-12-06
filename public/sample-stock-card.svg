@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720">
+  <defs>
+    <style>
+      .print { font-family: Arial, Helvetica, sans-serif; fill: #1e293b; }
+      .hand { font-family: "Segoe Print", "Ink Free", "Comic Sans MS", "Bradley Hand", cursive; fill: #1d3a8a; }
+    </style>
+  </defs>
+  <rect width="1000" height="720" fill="#f3ecd9"/>
+  <rect x="24" y="24" width="952" height="672" fill="#fbf7ea" stroke="#b9ab86" stroke-width="2"/>
+  <text x="500" y="70" text-anchor="middle" class="print" font-size="26" font-weight="700">PHARMACY STOCK CARD — MONTHLY BALANCE</text>
+  <text x="60" y="112" class="print" font-size="17">Facility:</text>
+  <text x="150" y="112" class="hand" font-size="24" transform="rotate(-1 150 112)">Hilltop Rural Clinic</text>
+  <text x="640" y="112" class="print" font-size="17">Date of count:</text>
+  <text x="770" y="112" class="hand" font-size="24">6/12/26</text>
+  <g class="print" font-size="15" font-weight="700">
+    <rect x="50" y="135" width="900" height="38" fill="#e9dfc2" stroke="#8d7f5c"/>
+    <text x="62" y="160">Item / strength</text><text x="430" y="160">Balance (units)</text><text x="600" y="160">Expiry</text><text x="750" y="160">Batch no.</text>
+  </g>
+  <g stroke="#a89a75" stroke-width="1">
+    <line x1="50" y1="173" x2="50" y2="653"/><line x1="420" y1="135" x2="420" y2="653"/><line x1="590" y1="135" x2="590" y2="653"/><line x1="740" y1="135" x2="740" y2="653"/><line x1="950" y1="135" x2="950" y2="653"/>
+    <line x1="50" y1="233" x2="950" y2="233"/><line x1="50" y1="293" x2="950" y2="293"/><line x1="50" y1="353" x2="950" y2="353"/><line x1="50" y1="413" x2="950" y2="413"/>
+    <line x1="50" y1="473" x2="950" y2="473"/><line x1="50" y1="533" x2="950" y2="533"/><line x1="50" y1="593" x2="950" y2="593"/><line x1="50" y1="653" x2="950" y2="653"/>
+  </g>
+  <g class="hand" font-size="25">
+    <text x="62" y="212" transform="rotate(-1.5 62 212)">Inj. Lantus (insulin glarg.)</text><text x="450" y="212">9 pens</text><text x="606" y="212">03/27</text><text x="755" y="212">LG2231</text>
+    <text x="62" y="272" transform="rotate(0.8 62 272)">Amoxy 500 caps</text><text x="450" y="272">410</text><text x="606" y="272">08/2027</text><text x="755" y="272">AMX-889</text>
+    <text x="62" y="332" transform="rotate(-0.6 62 332)">PCM 500 tabs</text><text x="450" y="332">1,250</text><text x="606" y="332">11/27</text><text x="755" y="332">PC/4410</text>
+    <text x="62" y="392" transform="rotate(1 62 392)">ORS sachets</text><text x="450" y="392">96</text><text x="606" y="392">05/27</text><text x="755" y="392">—</text>
+    <text x="62" y="452" transform="rotate(-1 62 452)">Metformin 500</text><text x="450" y="452">640</text><text x="606" y="452">02/28</text><text x="755" y="452">MF0098</text>
+    <text x="62" y="512" transform="rotate(0.5 62 512)">Salbutamol inhaler</text>
+    <text x="440" y="512" fill="#64748b">22</text><line x1="436" y1="504" x2="478" y2="498" stroke="#1d3a8a" stroke-width="3"/><text x="490" y="514">18</text>
+    <text x="606" y="512">09/27</text><text x="755" y="512">SB-55</text>
+    <text x="62" y="572" transform="rotate(-0.8 62 572)">Oxytocin 10 IU amp</text><text x="450" y="572">25</text><text x="606" y="572">04/27</text><text x="755" y="572">OXY771</text>
+    <text x="62" y="632" transform="rotate(0.7 62 632)">Vit B complex tabs</text><text x="450" y="632">300</text><text x="606" y="632">01/28</text><text x="755" y="632">—</text>
+  </g>
+  <text x="62" y="684" class="print" font-size="14">Counted by:</text>
+  <text x="160" y="686" class="hand" font-size="22">R. Devi (Pharm.)</text>
+  <text x="640" y="684" class="print" font-size="14">Checked:</text>
+  <path d="M720 680 q15 -20 30 0 t30 0 t30 -6" stroke="#1d3a8a" stroke-width="2.5" fill="none"/>
+</svg>

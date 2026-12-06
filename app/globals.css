@@ -3,3 +3,9 @@
 :root { color-scheme: light; }
 body { @apply bg-slate-50 text-slate-900 antialiased; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .tabular { font-variant-numeric: tabular-nums; }
+
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.route-flow { animation: flow 1.2s linear infinite; }
+@keyframes pulse-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.6); } }
+.outbreak-pulse { transform-box: fill-box; transform-origin: center; animation: pulse-ring 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .route-flow, .outbreak-pulse { animation: none; } }
