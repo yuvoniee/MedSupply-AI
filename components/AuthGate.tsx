@@ -20,6 +20,7 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
     return () => data.subscription.unsubscribe();
   }, []);
 
+  const userId = session?.user.id;
   useEffect(() => {
     if (!supabase || !session) { setProfile(null); return; }
     let stop = false, ready = false;
@@ -30,12 +31,13 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
       if (p) localStorage.setItem(KEY, JSON.stringify(p));
       else if (error) { try { p = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { p = null; } } // offline: last known profile
       ready = !!p?.approved && (p.role === "manager" || !!p.facility_id);
-      if (!stop) setProfile(p);
+      // keep the same object when nothing changed, so the data load is not restarted
+      if (!stop) setProfile((prev) => (JSON.stringify(prev) === JSON.stringify(p) ? prev : p));
     };
     void load();
     const t = setInterval(() => { if (!ready) void load(); }, 5000); // notice approval without a reload
     return () => { stop = true; clearInterval(t); };
-  }, [session]);
+  }, [userId]);
 
   if (!supabase) return <>{children(null)}</>;
   if (session === undefined) return <Splash text="Connecting…" />;

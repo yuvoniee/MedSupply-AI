@@ -26,12 +26,15 @@ export type SyncState = "loading" | "synced" | "saving" | "offline" | "error";
 interface Pending { ds: Dataset; kind: string; message: string; at: string }
 
 async function all<T>(q: () => { range: (a: number, b: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }> }) {
+  // pages are fetched 3 at a time; order is kept
   const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await q().range(from, from + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) return out;
+  for (let from = 0; ; from += 3000) {
+    const pages = await Promise.all([0, 1, 2].map((k) => q().range(from + k * 1000, from + k * 1000 + 999)));
+    for (const { data, error } of pages) {
+      if (error) throw new Error(error.message);
+      out.push(...(data ?? []));
+      if (!data || data.length < 1000) return out;
+    }
   }
 }
 
@@ -95,10 +98,13 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     if (reuse && meta.today === prev.today) history = prev.history;
     else {
       const since = reuse ? prev.today : undefined;
-      const rows = await all<UsageRow>(() => {
-        const q = db.from("daily_usage").select("facility_id, medicine_id, day, units").order("day").order("facility_id").order("medicine_id");
+      // one query per facility, in parallel: large offsets are slow on the database
+      const parts = await Promise.all(facilities.map((f) => all<UsageRow>(() => {
+        const q = db.from("daily_usage").select("facility_id, medicine_id, day, units").eq("facility_id", f.id).order("day").order("medicine_id");
         return since ? q.gte("day", since) : q;
-      });
+      })));
+      const key = (r: UsageRow) => `${r.day}|${r.facility_id}|${r.medicine_id}`;
+      const rows = parts.flat().sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0));
       if (reuse) {
         history = structuredClone(prev.history);
         const add = buildHistory(facilities, medicines, meta.today, meta.history_days - prev.historyDays, rows);
