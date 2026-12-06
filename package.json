@@ -1,0 +1,9 @@
+{
+  "name": "medsupply-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "analyse": "node scripts/analyse.ts"
+  }
+}
