@@ -14,6 +14,7 @@ import { useLatest } from "@/lib/useLatest.ts";
 import { usePreferences } from "@/lib/usePreferences.ts";
 import { useUndoStack } from "@/lib/useUndoStack.ts";
 import { useCloudSync } from "@/lib/cloud/useCloudSync.ts";
+import dynamic from "next/dynamic";
 import AuthGate, { type CloudUser } from "@/components/AuthGate.tsx";
 import Header from "@/components/Header.tsx";
 import KpiStrip from "@/components/KpiStrip.tsx";
@@ -24,12 +25,6 @@ import AssistantApproval from "@/components/AssistantApproval.tsx";
 import Welcome from "@/components/Welcome.tsx";
 import FocusView from "@/components/FocusView.tsx";
 import FacilityView from "@/components/FacilityView.tsx";
-import MedicineDrawer from "@/components/MedicineDrawer.tsx";
-import Assistant from "@/components/Assistant.tsx";
-import ScanCard from "@/components/ScanCard.tsx";
-import ImportCsv from "@/components/ImportCsv.tsx";
-import SmsPhone from "@/components/SmsPhone.tsx";
-import TeamPanel from "@/components/TeamPanel.tsx";
 import { type ImpactResult } from "@/components/ImpactPanel.tsx";
 import OverviewTab from "@/components/tabs/OverviewTab.tsx";
 import TransfersTab from "@/components/tabs/TransfersTab.tsx";
@@ -37,6 +32,14 @@ import ProcurementTab from "@/components/tabs/ProcurementTab.tsx";
 import ExpiryTab from "@/components/tabs/ExpiryTab.tsx";
 import ReportsTab from "@/components/tabs/ReportsTab.tsx";
 import type { DashCtx } from "@/components/tabs/context.ts";
+
+// Opened on demand, so they stay out of the first download.
+const MedicineDrawer = dynamic(() => import("@/components/MedicineDrawer.tsx"), { ssr: false });
+const Assistant = dynamic(() => import("@/components/Assistant.tsx"), { ssr: false });
+const ScanCard = dynamic(() => import("@/components/ScanCard.tsx"), { ssr: false });
+const ImportCsv = dynamic(() => import("@/components/ImportCsv.tsx"), { ssr: false });
+const SmsPhone = dynamic(() => import("@/components/SmsPhone.tsx"), { ssr: false });
+const TeamPanel = dynamic(() => import("@/components/TeamPanel.tsx"), { ssr: false });
 
 export default function Home() {
   return <AuthGate>{(user) => <Dashboard cloud={user} />}</AuthGate>;

@@ -6,8 +6,13 @@ import { aiPost } from "@/lib/aiCache.ts";
 import type { Analysis } from "@/lib/engine.ts";
 import type { Dataset, StockStatus, TransferProposal } from "@/lib/types.ts";
 import type { ExplainContext } from "@/app/api/explain/route.ts";
-import ForecastChart from "@/components/ForecastChart.tsx";
+import dynamic from "next/dynamic";
 import { days, money, pct, Pill, Prob, RISK_STYLE, Stat } from "@/components/ui.tsx";
+
+const ForecastChart = dynamic(() => import("@/components/ForecastChart.tsx"), {
+  ssr: false,
+  loading: () => <div className="h-56 animate-pulse rounded-lg bg-slate-100" />,
+});
 
 export default function Drawer({
   onClose,

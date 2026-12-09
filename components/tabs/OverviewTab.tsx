@@ -113,13 +113,13 @@ export default function OverviewTab({ ctx }: { ctx: DashCtx }) {
                     <td key={f.id} className="px-1.5 py-1.5">
                       <button
                         onClick={() => select(f.id, m.id)}
-                        aria-label={`${m.name} at ${f.name}: ${s.daysOfStock} days of stock, ${s.risk} risk${s.expiringUnits ? `, ${s.expiringUnits} units will expire` : ""}${s.inTransit ? `, ${s.inTransit} in transit` : ""}. Open details.`}
+                        aria-label={`${days(s.daysOfStock)} d${(s.risk === "critical" || s.risk === "high") && s.pStockoutLead !== undefined ? `${pct(s.pStockoutLead)} risk` : ""}, ${m.name} at ${f.name}: ${s.daysOfStock} days of stock, ${s.risk} risk${s.expiringUnits ? `, ${s.expiringUnits} units will expire` : ""}${s.inTransit ? `, ${s.inTransit} in transit` : ""}. Open details.`}
                         className={`relative w-full rounded-md px-2 py-1.5 text-center tabular leading-tight transition hover:ring-2 hover:ring-blue-400 ${RISK_STYLE[s.risk]}`}
                       >
                         <span className="font-semibold">{days(s.daysOfStock)}</span>
                         <span className="text-xs opacity-75"> d</span>
                         {(s.risk === "critical" || s.risk === "high") && s.pStockoutLead !== undefined && (
-                          <span className="block text-[10px] opacity-90">{pct(s.pStockoutLead)} risk</span>
+                          <span className="block text-[10px]">{pct(s.pStockoutLead)} risk</span>
                         )}
                         {s.expiringUnits > 0 && (
                           <span

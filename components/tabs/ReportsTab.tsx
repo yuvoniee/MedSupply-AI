@@ -1,12 +1,15 @@
 "use client";
-import AccuracyPanel from "@/components/AccuracyPanel.tsx";
-import ImpactPanel, { type ImpactResult } from "@/components/ImpactPanel.tsx";
+import dynamic from "next/dynamic";
+import type { ImpactResult } from "@/components/ImpactPanel.tsx";
 import { Table } from "@/components/ui.tsx";
 import type { Tab, LogEntry } from "@/lib/dashboardState.ts";
 import type { Analysis } from "@/lib/engine.ts";
 import { useTr } from "@/lib/i18n.tsx";
 import type { Dataset } from "@/lib/types.ts";
 import type { AuditEntry } from "@/lib/cloud/useCloudSync.ts";
+
+const AccuracyPanel = dynamic(() => import("@/components/AccuracyPanel.tsx"), { ssr: false });
+const ImpactPanel = dynamic(() => import("@/components/ImpactPanel.tsx"), { ssr: false });
 
 interface Props {
   tab: Tab;
