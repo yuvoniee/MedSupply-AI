@@ -73,7 +73,7 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
   if (!me.approved)
     return (
       <Card title="Waiting for approval">
-        <p className="text-base leading-relaxed text-slate-600">
+        <p className="text-sm text-slate-600">
           Signed in as <b>{me.email}</b>. A district manager needs to approve your account and assign you to a facility. This page updates
           by itself once they do.
         </p>
@@ -124,7 +124,7 @@ function DemoBar() {
 function Splash({ text }: { text: string }) {
   return (
     <Card title="Stop medicine stock-outs before they happen">
-      <p className="text-sm text-slate-600">
+      <p className="text-base leading-relaxed text-slate-600">
         Forecasts demand at every clinic, flags the medicines about to run out, and proposes transfers and orders a district manager can
         approve in one click.
       </p>
