@@ -123,14 +123,21 @@ function DemoBar() {
 }
 
 /** Shown while the browser starts up. It is part of the server-rendered page, so there is something real to see straight away. */
+/** The same node in the loading screen and the sign-in card, so the browser keeps it instead of repainting it. */
+function Tagline() {
+  return (
+    <p className="mb-3 text-base leading-relaxed text-slate-600">
+      Forecasts demand at every clinic, flags the medicines about to run out, and proposes transfers and orders a district manager can
+      approve in one click.
+    </p>
+  );
+}
+
 function Splash({ text }: { text: string }) {
   return (
     <Card title="Stop medicine stock-outs before they happen">
-      <p className="text-base leading-relaxed text-slate-600">
-        Forecasts demand at every clinic, flags the medicines about to run out, and proposes transfers and orders a district manager can
-        approve in one click.
-      </p>
-      <p className="mt-3 text-xs text-slate-500" role="status">
+      <Tagline />
+      <p className="text-xs text-slate-500" role="status">
         {text}
       </p>
     </Card>
@@ -175,6 +182,7 @@ function SignIn() {
 
   return (
     <Card title={mode === "in" ? "Sign in" : "Create an account"}>
+      <Tagline />
       <form onSubmit={submit} className="space-y-3">
         {mode === "up" && (
           <input
