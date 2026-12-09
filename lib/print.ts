@@ -7,13 +7,23 @@ export function printTransferOrder(ds: Dataset, run: DeliveryRun, transfers: Tra
   const F = (id: string) => ds.facilities.find((f) => f.id === id)!.name;
   const M = (id: string) => ds.medicines.find((m) => m.id === id)!;
   const batch = (id: string) => ds.batches.find((b) => b.batchId === id);
-  const ts = run.stops.flatMap((s) => s.transferIds).map((id) => transfers.find((t) => t.id === id)).filter(Boolean) as TransferProposal[];
+  const ts = run.stops
+    .flatMap((s) => s.transferIds)
+    .map((id) => transfers.find((t) => t.id === id))
+    .filter(Boolean) as TransferProposal[];
   const cold = run.vehicle === "cold-van";
-  const rows = ts.map((t) => {
-    const m = M(t.medicineId);
-    const batches = t.batchIds.map((b) => { const x = batch(b); return x ? `${esc(b)} (exp ${x.expiryDate})` : esc(b); }).join("<br>");
-    return `<tr><td>${t.id}</td><td>${esc(m.name)}${m.coldChain ? " ❄" : ""}</td><td>${esc(F(t.toFacilityId))}</td><td class="r">${t.quantity}</td><td class="r">${t.crates}</td><td>${batches}</td><td></td></tr>`;
-  }).join("");
+  const rows = ts
+    .map((t) => {
+      const m = M(t.medicineId);
+      const batches = t.batchIds
+        .map((b) => {
+          const x = batch(b);
+          return x ? `${esc(b)} (exp ${x.expiryDate})` : esc(b);
+        })
+        .join("<br>");
+      return `<tr><td>${t.id}</td><td>${esc(m.name)}${m.coldChain ? " ❄" : ""}</td><td>${esc(F(t.toFacilityId))}</td><td class="r">${t.quantity}</td><td class="r">${t.crates}</td><td>${batches}</td><td></td></tr>`;
+    })
+    .join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Transfer order ${run.id}</title><style>
     body{font-family:system-ui,Segoe UI,sans-serif;color:#0f172a;margin:32px;font-size:13px}
     h1{font-size:20px;margin:0} .muted{color:#64748b} table{width:100%;border-collapse:collapse;margin-top:16px}

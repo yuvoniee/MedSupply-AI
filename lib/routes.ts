@@ -23,16 +23,27 @@ export function planDeliveryRuns(ds: Dataset, transfers: TransferProposal[]): De
     const capacity = vehicle === "cold-van" ? COLD_VAN_CRATES : VAN_CRATES;
     let pending = [...ts];
     while (pending.length) {
-      const run: DeliveryRun = { id: `R${String(seq++).padStart(2, "0")}`, vehicle, fromFacilityId: from, stops: [], crates: 0, capacity, km: 0 };
+      const run: DeliveryRun = {
+        id: `R${String(seq++).padStart(2, "0")}`,
+        vehicle,
+        fromFacilityId: from,
+        stops: [],
+        crates: 0,
+        capacity,
+        km: 0,
+      };
       let here = fac[from];
       while (pending.length) {
         // nearest remaining destination whose load still fits (a single oversize transfer gets its own run)
         const fits = pending.filter((t) => run.crates + t.crates <= capacity || run.crates === 0);
         if (!fits.length) break;
-        const next = fits.reduce((best, t) => {
-          const d = haversineKm(here.lat, here.lng, fac[t.toFacilityId].lat, fac[t.toFacilityId].lng);
-          return d < best.d ? { t, d } : best;
-        }, { t: fits[0], d: Infinity }).t;
+        const next = fits.reduce(
+          (best, t) => {
+            const d = haversineKm(here.lat, here.lng, fac[t.toFacilityId].lat, fac[t.toFacilityId].lng);
+            return d < best.d ? { t, d } : best;
+          },
+          { t: fits[0], d: Infinity },
+        ).t;
         const sameStop = pending.filter((t) => t.toFacilityId === next.toFacilityId && (run.crates + t.crates <= capacity || t === next));
         let stop = run.stops.find((s) => s.facilityId === next.toFacilityId);
         if (!stop) {
@@ -43,7 +54,8 @@ export function planDeliveryRuns(ds: Dataset, transfers: TransferProposal[]): De
         }
         for (const t of sameStop) {
           if (run.crates + t.crates > capacity && run.crates > 0) continue;
-          stop.transferIds.push(t.id); run.crates += t.crates;
+          stop.transferIds.push(t.id);
+          run.crates += t.crates;
           pending = pending.filter((p) => p !== t);
         }
       }

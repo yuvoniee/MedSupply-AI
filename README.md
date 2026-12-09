@@ -25,7 +25,7 @@ Requires **Node.js 22.18 or newer** (24 recommended).
 ```bash
 npm install
 npm run dev        # open http://localhost:3000
-npm test           # 10 sync checks + 32 database security checks, no cloud needed
+npm test           # 10 sync + 9 logic + 57 database security checks, no cloud needed
 ```
 
 With no `.env.local` the app runs in **demo mode**: the full dashboard, forecasts, transfers, orders, Focus view, Hindi, dark mode and exports all work on a simulated 6-facility network, saved in your browser.
@@ -52,7 +52,7 @@ With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, 
 3. `npm run seed:cloud` loads the starting network.
 4. `npm run seed:cloud`, then `npm run dev`. Sign up: the first account manages the main network (approve staff and assign facilities under **⋯ → Team**). **Every other sign-up gets a private sandbox**: its own copy of the network, with the owner as its manager, instantly and with no approval. Nobody can see or change anyone else's sandbox (row-level security, 20 automated checks). Sandboxes are capped at 80 to stay inside the free database; `npm run purge:sandboxes -- 14` removes ones older than 14 days.
 
-`npm test` runs the sync tests and 32 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
+`npm test` runs the sync and logic tests and 57 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
 
 **Full architecture, tech stack, security model and scaling plan:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
@@ -149,6 +149,13 @@ Stock-out and outbreak alerts go by SMS through Twilio to each facility's pharma
 ## Works offline
 
 The app installs as a PWA. With no connection, pharmacists keep working on the last synced copy; changes wait in a queue ("Offline · 1 change waiting") and are merged with other people's changes when the connection returns.
+
+## Code quality
+
+- **One check for everything:** `npm run typecheck`, `npm run lint` (ESLint with the Next.js and React Hooks rules, zero warnings), `npm run format:check` (Prettier) and `npm test` all run on every push in GitHub Actions.
+- **Small, single-purpose modules.** The dashboard page only holds state and actions. Display logic lives in components (`Header`, `KpiStrip`, `TabBar`, `DemoControls`, `GuidedDemo`), and the rest in hooks and plain functions (`usePreferences`, `useUndoStack`, `useAlerts`, `lib/alerts.ts`, `lib/demoScript.ts`) that are tested without a browser.
+- **No `any` and no hidden state.** Database rows are typed, refs are updated in effects, and derived values are computed instead of copied into state.
+- **Security rules are tested, not assumed:** the 57 database checks run the real `schema.sql` in an in-process Postgres.
 
 ## Operations
 

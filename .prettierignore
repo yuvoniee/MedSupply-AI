@@ -1,0 +1,11 @@
+.next
+node_modules
+backups
+pilot/data
+data
+docs
+public
+supabase
+*.md
+*.svg
+package-lock.json

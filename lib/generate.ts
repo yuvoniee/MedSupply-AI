@@ -22,27 +22,175 @@ export const FACILITIES: Facility[] = [
 ];
 
 export const MEDICINES: Medicine[] = [
-  { id: "M01", name: "Amoxicillin 500mg", category: "Antibiotic", unitCost: 4, leadTimeDays: 7, essential: true, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M02", name: "Paracetamol 500mg", category: "Analgesic", unitCost: 1, leadTimeDays: 5, essential: true, coldChain: false, unitsPerCrate: 2000 },
-  { id: "M03", name: "Insulin Glargine 100IU/ml", category: "Antidiabetic", unitCost: 38, leadTimeDays: 14, essential: true, coldChain: true, unitsPerCrate: 50 },
-  { id: "M04", name: "Metformin 500mg", category: "Antidiabetic", unitCost: 2, leadTimeDays: 7, essential: true, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M05", name: "Oseltamivir 75mg", category: "Antiviral", unitCost: 22, leadTimeDays: 10, essential: true, coldChain: false, unitsPerCrate: 500 },
-  { id: "M06", name: "Salbutamol Inhaler", category: "Respiratory", unitCost: 15, leadTimeDays: 10, essential: true, coldChain: false, unitsPerCrate: 100 },
-  { id: "M07", name: "Ceftriaxone 1g Inj", category: "Antibiotic", unitCost: 12, leadTimeDays: 12, essential: true, coldChain: false, unitsPerCrate: 200 },
-  { id: "M08", name: "ORS Sachet", category: "Rehydration", unitCost: 1, leadTimeDays: 4, essential: true, coldChain: false, unitsPerCrate: 200 },
-  { id: "M09", name: "Amlodipine 5mg", category: "Cardiovascular", unitCost: 2, leadTimeDays: 7, essential: false, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M10", name: "Atorvastatin 20mg", category: "Cardiovascular", unitCost: 3, leadTimeDays: 7, essential: false, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M11", name: "Oxytocin 10IU Inj", category: "Maternal Health", unitCost: 9, leadTimeDays: 14, essential: true, coldChain: true, unitsPerCrate: 200 },
-  { id: "M12", name: "Ibuprofen 400mg", category: "Analgesic", unitCost: 1, leadTimeDays: 5, essential: false, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M13", name: "Omeprazole 20mg", category: "Gastro", unitCost: 2, leadTimeDays: 6, essential: false, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M14", name: "Cetirizine 10mg", category: "Antihistamine", unitCost: 1, leadTimeDays: 5, essential: false, coldChain: false, unitsPerCrate: 1000 },
-  { id: "M15", name: "Rabies Vaccine", category: "Vaccine", unitCost: 45, leadTimeDays: 21, essential: true, coldChain: true, unitsPerCrate: 50 },
+  {
+    id: "M01",
+    name: "Amoxicillin 500mg",
+    category: "Antibiotic",
+    unitCost: 4,
+    leadTimeDays: 7,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M02",
+    name: "Paracetamol 500mg",
+    category: "Analgesic",
+    unitCost: 1,
+    leadTimeDays: 5,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 2000,
+  },
+  {
+    id: "M03",
+    name: "Insulin Glargine 100IU/ml",
+    category: "Antidiabetic",
+    unitCost: 38,
+    leadTimeDays: 14,
+    essential: true,
+    coldChain: true,
+    unitsPerCrate: 50,
+  },
+  {
+    id: "M04",
+    name: "Metformin 500mg",
+    category: "Antidiabetic",
+    unitCost: 2,
+    leadTimeDays: 7,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M05",
+    name: "Oseltamivir 75mg",
+    category: "Antiviral",
+    unitCost: 22,
+    leadTimeDays: 10,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 500,
+  },
+  {
+    id: "M06",
+    name: "Salbutamol Inhaler",
+    category: "Respiratory",
+    unitCost: 15,
+    leadTimeDays: 10,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 100,
+  },
+  {
+    id: "M07",
+    name: "Ceftriaxone 1g Inj",
+    category: "Antibiotic",
+    unitCost: 12,
+    leadTimeDays: 12,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 200,
+  },
+  {
+    id: "M08",
+    name: "ORS Sachet",
+    category: "Rehydration",
+    unitCost: 1,
+    leadTimeDays: 4,
+    essential: true,
+    coldChain: false,
+    unitsPerCrate: 200,
+  },
+  {
+    id: "M09",
+    name: "Amlodipine 5mg",
+    category: "Cardiovascular",
+    unitCost: 2,
+    leadTimeDays: 7,
+    essential: false,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M10",
+    name: "Atorvastatin 20mg",
+    category: "Cardiovascular",
+    unitCost: 3,
+    leadTimeDays: 7,
+    essential: false,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M11",
+    name: "Oxytocin 10IU Inj",
+    category: "Maternal Health",
+    unitCost: 9,
+    leadTimeDays: 14,
+    essential: true,
+    coldChain: true,
+    unitsPerCrate: 200,
+  },
+  {
+    id: "M12",
+    name: "Ibuprofen 400mg",
+    category: "Analgesic",
+    unitCost: 1,
+    leadTimeDays: 5,
+    essential: false,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M13",
+    name: "Omeprazole 20mg",
+    category: "Gastro",
+    unitCost: 2,
+    leadTimeDays: 6,
+    essential: false,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M14",
+    name: "Cetirizine 10mg",
+    category: "Antihistamine",
+    unitCost: 1,
+    leadTimeDays: 5,
+    essential: false,
+    coldChain: false,
+    unitsPerCrate: 1000,
+  },
+  {
+    id: "M15",
+    name: "Rabies Vaccine",
+    category: "Vaccine",
+    unitCost: 45,
+    leadTimeDays: 21,
+    essential: true,
+    coldChain: true,
+    unitsPerCrate: 50,
+  },
 ];
 
 /** Base daily demand per medicine at a mid-sized hospital. */
 const BASE_DEMAND: Record<string, number> = {
-  M01: 14, M02: 60, M03: 4, M04: 30, M05: 3, M06: 5, M07: 6, M08: 20,
-  M09: 18, M10: 16, M11: 2, M12: 25, M13: 15, M14: 12, M15: 1.5,
+  M01: 14,
+  M02: 60,
+  M03: 4,
+  M04: 30,
+  M05: 3,
+  M06: 5,
+  M07: 6,
+  M08: 20,
+  M09: 18,
+  M10: 16,
+  M11: 2,
+  M12: 25,
+  M13: 15,
+  M14: 12,
+  M15: 1.5,
 };
 /** Size multiplier per facility. */
 const SCALE: Record<string, number> = { F1: 1.3, F2: 1.0, F3: 0.5, F4: 0.9, F5: 0.45, F6: 0.3 };
@@ -55,7 +203,13 @@ const WEEKDAY = [1.15, 1.1, 1.05, 1.0, 1.05, 0.85, 0.6];
  * expiringShare / expiryInDays: part of the stock that sits in a batch expiring soon.
  * trend: multiplier applied to demand over the last 4 weeks (e.g. a flu wave).
  */
-interface Plant { daysCover?: number; expiringShare?: number; expiryInDays?: number; trend?: number; demandScale?: number }
+interface Plant {
+  daysCover?: number;
+  expiringShare?: number;
+  expiryInDays?: number;
+  trend?: number;
+  demandScale?: number;
+}
 const PLANTS: Record<string, Plant> = {
   // The brief's example: A short on X, B has plenty that will partly expire.
   "F1:M01": { daysCover: 4 },
@@ -81,7 +235,8 @@ export function generateDataset(today = "2026-12-06", historyDays = 180, seed = 
   const rand = mulberry32(seed);
   const noise = (sd: number) => {
     // Box–Muller
-    const u = Math.max(rand(), 1e-9), v = rand();
+    const u = Math.max(rand(), 1e-9),
+      v = rand();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * sd;
   };
   const start = addDays(today, -historyDays);
@@ -125,14 +280,18 @@ export function generateDataset(today = "2026-12-06", historyDays = 180, seed = 
       if (nearQty > 0) {
         batches.push({
           batchId: `B${String(batchSeq++).padStart(4, "0")}`,
-          facilityId: f.id, medicineId: m.id, quantity: nearQty,
+          facilityId: f.id,
+          medicineId: m.id,
+          quantity: nearQty,
           expiryDate: addDays(today, plant.expiryInDays ?? Math.round(20 + rand() * 40)),
         });
       }
       if (farQty > 0) {
         batches.push({
           batchId: `B${String(batchSeq++).padStart(4, "0")}`,
-          facilityId: f.id, medicineId: m.id, quantity: farQty,
+          facilityId: f.id,
+          medicineId: m.id,
+          quantity: farQty,
           expiryDate: addDays(today, Math.round(180 + rand() * 360)),
         });
       }

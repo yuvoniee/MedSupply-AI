@@ -10,7 +10,14 @@ const days = Number(process.argv[2] ?? 14);
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const cutoff = new Date(Date.now() - days * 86400_000).toISOString();
 const { data, error } = await db.from("workspaces").select("id, owner").eq("kind", "sandbox").lt("created_at", cutoff);
-if (error) { console.error(error.message); process.exit(1); }
+if (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 let n = 0;
-for (const w of data) { const r = await db.auth.admin.deleteUser(w.owner); if (r.error) console.error(r.error.message); else n++; } // cascades to the profile, workspace and all its data
+for (const w of data) {
+  const r = await db.auth.admin.deleteUser(w.owner);
+  if (r.error) console.error(r.error.message);
+  else n++;
+} // cascades to the profile, workspace and all its data
 console.log(`Removed ${n} sandbox${n === 1 ? "" : "es"} older than ${days} days.`);

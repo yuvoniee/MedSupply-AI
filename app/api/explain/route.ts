@@ -26,7 +26,15 @@ export interface ExplainContext {
   unitsExpiringUnused: number;
   nextExpiry: string | null;
   otherFacilities: { name: string; onHand: number; daysOfStock: number; unitsExpiringUnused: number }[];
-  proposedTransfers: { from: string; to: string; quantity: number; distanceKm: number; daysOfStockBefore: number; daysOfStockAfter: number; wasteAvoidedUnits: number }[];
+  proposedTransfers: {
+    from: string;
+    to: string;
+    quantity: number;
+    distanceKm: number;
+    daysOfStockBefore: number;
+    daysOfStockAfter: number;
+    wasteAvoidedUnits: number;
+  }[];
   purchaseRecommendation: { quantity: number; orderBy: string; cost: number } | null;
   whatIfDemandMultiplier: number;
   inTransit: number;
@@ -52,9 +60,10 @@ Keep it under 130 words. If the risk is low and nothing needs doing, say so in o
 
 function fallback(c: ExplainContext): string {
   const t = c.proposedTransfers[0];
-  const why = c.trendPerWeekPct > 10
-    ? `demand is rising about ${Math.round(c.trendPerWeekPct)}% a week (now ${c.avgDailyUse}/day)`
-    : `${c.onHand} units on hand covers about ${c.daysOfStock} days at ${c.avgDailyUse}/day`;
+  const why =
+    c.trendPerWeekPct > 10
+      ? `demand is rising about ${Math.round(c.trendPerWeekPct)}% a week (now ${c.avgDailyUse}/day)`
+      : `${c.onHand} units on hand covers about ${c.daysOfStock} days at ${c.avgDailyUse}/day`;
   const lines = [
     `Why: ${c.facility} is at ${c.risk} risk for ${c.medicine} because ${why}, while supplier lead time is ${c.leadTimeDays} days.`,
     `Who is affected: ${c.facility}${c.stockoutDate ? `, stock-out expected ${c.stockoutDate}` : ""}${c.chanceOfStockoutWithin7Days ? ` (${c.chanceOfStockoutWithin7Days} chance within 7 days)` : ""}.`,

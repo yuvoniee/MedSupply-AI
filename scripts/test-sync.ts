@@ -13,7 +13,10 @@ const rows = usageRows(ds);
 assert.equal(rows.length, ds.facilities.length * ds.medicines.length * ds.historyDays);
 assert.deepEqual(buildHistory(ds.facilities, ds.medicines, ds.today, ds.historyDays, rows), ds.history);
 // 2. batches survive the round trip
-assert.deepEqual(ds.batches.map((b) => toBatch(batchRow(b))), ds.batches);
+assert.deepEqual(
+  ds.batches.map((b) => toBatch(batchRow(b))),
+  ds.batches,
+);
 // 3. no change → empty diff
 assert.equal(diff(ds, ds).empty, true);
 // 4. a transfer changes batches only, never history or the clock

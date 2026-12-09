@@ -3,10 +3,17 @@ import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, Respon
 import type { Forecast, StockStatus } from "@/lib/types.ts";
 import { addDays } from "@/lib/util.ts";
 
-interface Props { history: number[]; forecast: Forecast; status: StockStatus; today: string; leadTimeDays: number }
+interface Props {
+  history: number[];
+  forecast: Forecast;
+  status: StockStatus;
+  today: string;
+  leadTimeDays: number;
+}
 
 export default function ForecastChart({ history, forecast, status, today, leadTimeDays }: Props) {
-  const past = 42, ahead = Math.min(60, Math.max(30, status.daysOfStock + 10));
+  const past = 42,
+    ahead = Math.min(60, Math.max(30, status.daysOfStock + 10));
   const rows: Record<string, number | string | [number, number] | null>[] = [];
   for (let i = past; i >= 1; i--) {
     rows.push({ day: addDays(today, -i).slice(5), actual: history[history.length - i], forecast: null, band: null, stock: null });
@@ -14,7 +21,8 @@ export default function ForecastChart({ history, forecast, status, today, leadTi
   let stock = status.onHand;
   for (let h = 0; h < ahead; h++) {
     rows.push({
-      day: addDays(today, h).slice(5), actual: null,
+      day: addDays(today, h).slice(5),
+      actual: null,
       forecast: +forecast.daily[h].toFixed(1),
       band: [+forecast.lower[h].toFixed(1), +forecast.upper[h].toFixed(1)],
       stock: Math.max(0, Math.round(stock)),
@@ -33,13 +41,33 @@ export default function ForecastChart({ history, forecast, status, today, leadTi
         <Area yAxisId="d" dataKey="band" name="80% range" stroke="none" fill="#bfdbfe" fillOpacity={0.6} isAnimationActive={false} />
         <Line yAxisId="d" dataKey="actual" name="Daily use" stroke="#475569" dot={false} strokeWidth={1.5} isAnimationActive={false} />
         <Line yAxisId="d" dataKey="forecast" name="Forecast use" stroke="#2563eb" dot={false} strokeWidth={2} isAnimationActive={false} />
-        <Line yAxisId="s" dataKey="stock" name="Projected stock" stroke="#dc2626" strokeDasharray="5 3" dot={false} strokeWidth={2} isAnimationActive={false} />
+        <Line
+          yAxisId="s"
+          dataKey="stock"
+          name="Projected stock"
+          stroke="#dc2626"
+          strokeDasharray="5 3"
+          dot={false}
+          strokeWidth={2}
+          isAnimationActive={false}
+        />
         <ReferenceLine yAxisId="d" x={today.slice(5)} stroke="#0f172a" label={{ value: "today", fontSize: 11, position: "top" }} />
         {status.stockoutDate && status.daysOfStock < ahead && (
-          <ReferenceLine yAxisId="d" x={status.stockoutDate.slice(5)} stroke="#dc2626" label={{ value: "stock-out", fontSize: 11, fill: "#dc2626", position: "insideTopRight" }} />
+          <ReferenceLine
+            yAxisId="d"
+            x={status.stockoutDate.slice(5)}
+            stroke="#dc2626"
+            label={{ value: "stock-out", fontSize: 11, fill: "#dc2626", position: "insideTopRight" }}
+          />
         )}
         {leadTimeDays < ahead && (
-          <ReferenceLine yAxisId="d" x={addDays(today, leadTimeDays).slice(5)} stroke="#94a3b8" strokeDasharray="2 2" label={{ value: "new order lands", fontSize: 10, fill: "#64748b", position: "insideBottomRight" }} />
+          <ReferenceLine
+            yAxisId="d"
+            x={addDays(today, leadTimeDays).slice(5)}
+            stroke="#94a3b8"
+            strokeDasharray="2 2"
+            label={{ value: "new order lands", fontSize: 10, fill: "#64748b", position: "insideBottomRight" }}
+          />
         )}
       </ComposedChart>
     </ResponsiveContainer>

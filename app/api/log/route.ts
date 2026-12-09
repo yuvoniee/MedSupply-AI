@@ -10,7 +10,8 @@ export async function POST(req: Request) {
   const message = String(body?.message ?? "").slice(0, 500);
   if (!message) return Response.json({ ok: false }, { status: 400 });
   console.error("[client-error]", message, JSON.stringify(body?.detail ?? {}).slice(0, 2000)); // always visible in server logs
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+    service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (denied || !url || !service) return Response.json({ ok: true, stored: false });
   const token = req.headers.get("authorization")?.replace(/^Bearer /i, "");
   const db = createClient(url, service, { auth: { persistSession: false } });

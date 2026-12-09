@@ -23,8 +23,12 @@ function weekdayIndex(series: number[]) {
   const tail = series.slice(n - window);
   const mean = tail.reduce((a, b) => a + b, 0) / window || 1e-9;
   const idx = Array.from({ length: 7 }, (_, k) => {
-    let s = 0, c = 0;
-    for (let i = k; i < window; i += 7) { s += tail[i]; c++; }
+    let s = 0,
+      c = 0;
+    for (let i = k; i < window; i += 7) {
+      s += tail[i];
+      c++;
+    }
     return c ? s / c / mean || 1 : 1;
   });
   return (i: number) => idx[(((i - (n - window)) % 7) + 7) % 7] || 1;
@@ -47,32 +51,52 @@ export function predict(method: Method, series: number[], horizon: number): numb
     return out;
   }
   if (method === "holt-damped") {
-    const alpha = 0.25, beta = 0.08, phi = 0.92;
-    let level = series[0] / season(0), trend = 0;
+    const alpha = 0.25,
+      beta = 0.08,
+      phi = 0.92;
+    let level = series[0] / season(0),
+      trend = 0;
     for (let i = 1; i < n; i++) {
-      const x = series[i] / season(i), pred = level + phi * trend;
+      const x = series[i] / season(i),
+        pred = level + phi * trend;
       const nl = alpha * x + (1 - alpha) * pred;
       trend = beta * (nl - level) + (1 - beta) * phi * trend;
       level = nl;
     }
-    let damp = 0, p = 1;
-    for (let h = 1; h <= horizon; h++) { p *= phi; damp += p; out.push(Math.max(0, level + damp * trend) * season(n - 1 + h)); }
+    let damp = 0,
+      p = 1;
+    for (let h = 1; h <= horizon; h++) {
+      p *= phi;
+      damp += p;
+      out.push(Math.max(0, level + damp * trend) * season(n - 1 + h));
+    }
     return out;
   }
   // Holt-Winters additive, weekly season, damped trend
-  const alpha = 0.2, beta = 0.05, gamma = 0.2, phi = 0.95, m = 7;
+  const alpha = 0.2,
+    beta = 0.05,
+    gamma = 0.2,
+    phi = 0.95,
+    m = 7;
   const first = series.slice(0, 14);
-  let level = first.reduce((a, b) => a + b, 0) / 14, trend = 0;
+  let level = first.reduce((a, b) => a + b, 0) / 14,
+    trend = 0;
   const seas = Array.from({ length: m }, (_, k) => (series[k] + series[k + 7]) / 2 - level);
   for (let i = 0; i < n; i++) {
-    const s = seas[i % m], x = series[i];
+    const s = seas[i % m],
+      x = series[i];
     const nl = alpha * (x - s) + (1 - alpha) * (level + phi * trend);
     trend = beta * (nl - level) + (1 - beta) * phi * trend;
     seas[i % m] = gamma * (x - nl) + (1 - gamma) * s;
     level = nl;
   }
-  let damp = 0, p = 1;
-  for (let h = 1; h <= horizon; h++) { p *= phi; damp += p; out.push(Math.max(0, level + damp * trend + seas[(n - 1 + h) % m])); }
+  let damp = 0,
+    p = 1;
+  for (let h = 1; h <= horizon; h++) {
+    p *= phi;
+    damp += p;
+    out.push(Math.max(0, level + damp * trend + seas[(n - 1 + h) % m]));
+  }
   return out;
 }
 
@@ -85,7 +109,8 @@ export interface Backtest {
 }
 
 function evaluate(series: number[], method: Method) {
-  const train = series.slice(0, -BACKTEST_DAYS), test = series.slice(-BACKTEST_DAYS);
+  const train = series.slice(0, -BACKTEST_DAYS),
+    test = series.slice(-BACKTEST_DAYS);
   const p = predict(method, train, BACKTEST_DAYS);
   const actual = test.reduce((a, b) => a + b, 0) || 1e-9;
   return {

@@ -36,12 +36,15 @@ export async function guard(req: Request, { maxBytes = 64_000 }: { maxBytes?: nu
   const token = req.headers.get("authorization")?.replace(/^Bearer /i, "");
   if (!token) return Response.json({ error: "Sign in to use the AI features." }, { status: 401 });
   const db = createClient(url, key, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-  const { data: { user } } = await db.auth.getUser(token);
+  const {
+    data: { user },
+  } = await db.auth.getUser(token);
   if (!user) return Response.json({ error: "Your session has expired. Sign in again." }, { status: 401 });
   const { data: ok } = await db.rpc("is_member");
   if (!ok) return Response.json({ error: "Your account is waiting for a manager's approval." }, { status: 403 });
   const { data: allowed, error } = await db.rpc("take_rate");
-  if (!error && allowed === false) return Response.json({ error: "You've reached the AI limit for now (30 a minute, 300 a day). Try again later." }, { status: 429 });
+  if (!error && allowed === false)
+    return Response.json({ error: "You've reached the AI limit for now (30 a minute, 300 a day). Try again later." }, { status: 429 });
   if (tooMany(hits, user.id, LIMIT)) return Response.json({ error: "Too many AI requests. Wait a minute and try again." }, { status: 429 });
   return null;
 }
