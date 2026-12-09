@@ -18,14 +18,18 @@ async function must<T>(label: string, p: PromiseLike<{ error: { message: string 
   if (error) { console.error(`${label}: ${error.message}`); process.exit(1); }
 }
 
-await must("clear usage", db.from("daily_usage").delete().neq("facility_id", ""));
-await must("clear batches", db.from("batches").delete().neq("batch_id", ""));
+const MAIN = "00000000-0000-0000-0000-000000000001", TEMPLATE = "00000000-0000-0000-0000-000000000002";
 await must("facilities", db.from("facilities").upsert(ds.facilities.map(facilityRow)));
 await must("medicines", db.from("medicines").upsert(ds.medicines.map(medicineRow)));
-await must("batches", db.from("batches").insert(ds.batches.map(batchRow)));
 const usage = usageRows(ds);
-for (let i = 0; i < usage.length; i += 1000) await must("usage", db.from("daily_usage").insert(usage.slice(i, i + 1000)));
-const { data: meta } = await db.from("network_meta").select("version").eq("id", 1).maybeSingle();
-await must("meta", db.from("network_meta").upsert({ id: 1, today: ds.today, history_days: ds.historyDays, version: (meta?.version ?? 0) + 1, updated_at: new Date().toISOString() }));
-await must("audit", db.from("audit_log").insert({ actor: "seed script", kind: "reset", message: `Network loaded: ${ds.facilities.length} facilities, ${ds.medicines.length} medicines, ${ds.batches.length} batches, ${usage.length} usage rows`, facility_ids: [] }));
-console.log(`Seeded ${ds.facilities.length} facilities, ${ds.medicines.length} medicines, ${ds.batches.length} batches, ${usage.length} usage rows. Today = ${ds.today}.`);
+// the main network and the pristine template that new sandboxes are copied from
+for (const ws of [MAIN, TEMPLATE]) {
+  await must("clear usage", db.from("daily_usage").delete().eq("workspace_id", ws));
+  await must("clear batches", db.from("batches").delete().eq("workspace_id", ws));
+  await must("batches", db.from("batches").insert(ds.batches.map((b) => ({ ...batchRow(b), workspace_id: ws }))));
+  for (let i = 0; i < usage.length; i += 1000) await must("usage", db.from("daily_usage").insert(usage.slice(i, i + 1000).map((u) => ({ ...u, workspace_id: ws }))));
+  const { data: meta } = await db.from("network_meta").select("version").eq("workspace_id", ws).maybeSingle();
+  await must("meta", db.from("network_meta").upsert({ workspace_id: ws, id: 1, today: ds.today, history_days: ds.historyDays, version: (meta?.version ?? 0) + 1, updated_at: new Date().toISOString() }, { onConflict: "workspace_id" }));
+  await must("audit", db.from("audit_log").insert({ workspace_id: ws, actor: "seed script", kind: "reset", message: `Network loaded: ${ds.facilities.length} facilities, ${ds.medicines.length} medicines, ${ds.batches.length} batches, ${usage.length} usage rows`, facility_ids: [] }));
+}
+console.log(`Seeded ${ds.facilities.length} facilities, ${ds.medicines.length} medicines, ${ds.batches.length} batches, ${usage.length} usage rows (main network and sandbox template). Today = ${ds.today}.`);

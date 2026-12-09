@@ -22,6 +22,8 @@ export interface Profile {
   id: string; email: string; full_name: string | null;
   role: "manager" | "pharmacist"; facility_id: string | null; approved: boolean;
   phone?: string | null; sms_lang?: "en" | "hi";
+  /** true for a self-service account: a private copy of the network that only its owner sees */
+  sandbox?: boolean; workspace_id?: string;
 }
 
 /** Authorization header for our own API routes (they require a signed-in user in cloud mode). */

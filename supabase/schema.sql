@@ -92,6 +92,43 @@ create table if not exists public.audit_log (
 );
 create index if not exists audit_log_at on public.audit_log (at desc);
 
+-- ───────────── workspaces ─────────────
+-- Every sign-up gets a private sandbox: its own copy of the network, so strangers can
+-- never see or change anyone else's data. 'main' is the real network, 'template' is the
+-- pristine copy new sandboxes are cloned from. Facilities and medicines are shared catalogue data.
+create table if not exists public.workspaces (
+  id uuid primary key,
+  kind text not null check (kind in ('main','template','sandbox')),
+  owner uuid references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.workspaces enable row level security; -- no policies: only security-definer functions touch it
+insert into public.workspaces (id, kind) values ('00000000-0000-0000-0000-000000000001', 'main'), ('00000000-0000-0000-0000-000000000002', 'template') on conflict (id) do nothing;
+
+alter table public.batches     add column if not exists workspace_id uuid not null default '00000000-0000-0000-0000-000000000001' references public.workspaces(id) on delete cascade;
+alter table public.daily_usage add column if not exists workspace_id uuid not null default '00000000-0000-0000-0000-000000000001' references public.workspaces(id) on delete cascade;
+alter table public.network_meta add column if not exists workspace_id uuid not null default '00000000-0000-0000-0000-000000000001' references public.workspaces(id) on delete cascade;
+alter table public.audit_log   add column if not exists workspace_id uuid not null default '00000000-0000-0000-0000-000000000001' references public.workspaces(id) on delete cascade;
+alter table public.profiles    add column if not exists workspace_id uuid not null default '00000000-0000-0000-0000-000000000001' references public.workspaces(id) on delete cascade;
+alter table public.profiles    add column if not exists sandbox boolean not null default false;
+
+do $$
+declare keyed boolean;
+begin
+  select exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+                 where i.indrelid = 'public.batches'::regclass and i.indisprimary and a.attname = 'workspace_id') into keyed;
+  if not keyed then
+    alter table public.batches drop constraint batches_pkey;
+    alter table public.batches add primary key (workspace_id, batch_id);
+    alter table public.daily_usage drop constraint daily_usage_pkey;
+    alter table public.daily_usage add primary key (workspace_id, facility_id, medicine_id, day);
+    alter table public.network_meta drop constraint if exists network_meta_id_check;
+    alter table public.network_meta drop constraint network_meta_pkey;
+    alter table public.network_meta add primary key (workspace_id);
+  end if;
+end $$;
+create index if not exists audit_log_ws on public.audit_log (workspace_id, id);
+
 -- ───────────── helpers ─────────────
 create or replace function public.my_profile() returns public.profiles
 language sql stable security definer set search_path = public as $$
@@ -103,25 +140,83 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and approved)
 $$;
 
+-- manager of their own workspace (a sandbox owner is a manager of the sandbox only)
 create or replace function public.is_manager() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and approved and role = 'manager')
 $$;
 
--- New sign-ups wait for a manager's approval; the very first user becomes the manager.
+create or replace function public.my_workspace() returns uuid
+language sql stable security definer set search_path = public as $$
+  select workspace_id from public.profiles where id = auth.uid() and approved
+$$;
+
+create or replace function public.is_sandbox() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select sandbox from public.profiles where id = auth.uid() and approved), false)
+$$;
+
+-- a real district manager: manager of the main network, not of a sandbox
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and approved and role = 'manager' and not sandbox)
+$$;
+
+-- Clone one workspace's network data into another. Internal: only the sign-up trigger calls it.
+create or replace function public.copy_workspace(p_from uuid, p_to uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.batches (workspace_id, batch_id, facility_id, medicine_id, quantity, expiry_date, available_from, source)
+    select p_to, batch_id, facility_id, medicine_id, quantity, expiry_date, available_from, source from public.batches where workspace_id = p_from;
+  insert into public.daily_usage (workspace_id, facility_id, medicine_id, day, units)
+    select p_to, facility_id, medicine_id, day, units from public.daily_usage where workspace_id = p_from;
+  insert into public.network_meta (workspace_id, id, today, history_days, version)
+    select p_to, 1, today, history_days, 0 from public.network_meta where workspace_id = p_from;
+end $$;
+revoke all on function public.copy_workspace from public, anon, authenticated;
+
+-- Sign-up: the very first user manages the main network. Everyone else gets a private sandbox
+-- (a copy of the template network) and is its manager straight away. Sandboxes are capped to
+-- stay inside the free database size; past the cap, new accounts wait for a manager's approval.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare first_user boolean;
+declare first_user boolean; nm text := coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1));
 begin
   select not exists (select 1 from public.profiles) into first_user;
-  insert into public.profiles (id, email, full_name, role, approved)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)),
-          case when first_user then 'manager' else 'pharmacist' end, first_user);
+  if first_user then
+    insert into public.profiles (id, email, full_name, role, approved) values (new.id, new.email, nm, 'manager', true);
+    return new;
+  end if;
+  if (select count(*) from public.workspaces where kind = 'sandbox') < 80
+     and exists (select 1 from public.network_meta where workspace_id = '00000000-0000-0000-0000-000000000002') then
+    begin
+      insert into public.workspaces (id, kind, owner) values (new.id, 'sandbox', new.id);
+      perform public.copy_workspace('00000000-0000-0000-0000-000000000002', new.id);
+      insert into public.profiles (id, email, full_name, role, approved, workspace_id, sandbox)
+        values (new.id, new.email, nm, 'manager', true, new.id, true);
+      return new;
+    exception when others then null; -- the sub-transaction rolls back; fall through to the approval queue
+    end;
+  end if;
+  insert into public.profiles (id, email, full_name, role, approved) values (new.id, new.email, nm, 'pharmacist', false);
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Users may never move themselves between workspaces or switch off the sandbox flag.
+create or replace function public.profiles_guard() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null and (new.id <> old.id or new.email is distinct from old.email
+       or new.workspace_id <> old.workspace_id or new.sandbox <> old.sandbox) then
+    raise exception 'these profile fields cannot be changed' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_guard on public.profiles;
+create trigger profiles_guard before update on public.profiles for each row execute function public.profiles_guard();
 
 -- ───────────── row-level security ─────────────
 alter table public.facilities   enable row level security;
@@ -137,19 +232,20 @@ create policy read_facilities on public.facilities for select to authenticated u
 drop policy if exists read_medicines on public.medicines;
 create policy read_medicines on public.medicines for select to authenticated using (public.is_member());
 drop policy if exists read_batches on public.batches;
-create policy read_batches on public.batches for select to authenticated using (public.is_member());
+create policy read_batches on public.batches for select to authenticated using (workspace_id = public.my_workspace());
 drop policy if exists read_usage on public.daily_usage;
-create policy read_usage on public.daily_usage for select to authenticated using (public.is_member());
+create policy read_usage on public.daily_usage for select to authenticated using (workspace_id = public.my_workspace());
 drop policy if exists read_meta on public.network_meta;
-create policy read_meta on public.network_meta for select to authenticated using (public.is_member());
+create policy read_meta on public.network_meta for select to authenticated using (workspace_id = public.my_workspace());
 drop policy if exists read_audit on public.audit_log;
-create policy read_audit on public.audit_log for select to authenticated using (public.is_member());
+create policy read_audit on public.audit_log for select to authenticated using (workspace_id = public.my_workspace());
 
 drop policy if exists own_profile on public.profiles;
-create policy own_profile on public.profiles for select to authenticated using (id = auth.uid() or public.is_manager());
+create policy own_profile on public.profiles for select to authenticated
+  using (id = auth.uid() or (public.is_manager() and workspace_id = public.my_workspace()));
 drop policy if exists manager_updates_profiles on public.profiles;
 create policy manager_updates_profiles on public.profiles for update to authenticated
-  using (public.is_manager()) with check (public.is_manager());
+  using (public.is_manager() and workspace_id = public.my_workspace()) with check (workspace_id = public.my_workspace());
 
 -- ───────────── the only write path ─────────────
 -- p_kind: transfer | order | scan | import | sim | undo | reset | other
@@ -174,7 +270,9 @@ begin
   me := public.my_profile();
   if me.id is null then raise exception 'not signed in or not approved' using errcode = '42501'; end if;
 
-  select * into cur from public.network_meta where id = 1 for update;
+  -- everything below happens inside the caller's own workspace
+  select * into cur from public.network_meta where workspace_id = me.workspace_id for update;
+  if not found then raise exception 'your workspace has no network data' using errcode = '42501'; end if;
   if cur.version <> p_expected_version then
     raise exception 'stale: data changed since you loaded it (version % vs %)', cur.version, p_expected_version using errcode = '40001';
   end if;
@@ -182,8 +280,8 @@ begin
   -- which facilities does this change touch?
   select coalesce(array_agg(distinct f), '{}') into touched from (
     select x->>'facilityId' as f from jsonb_array_elements(p_upserts) x
-    union select facility_id from public.batches where batch_id = any(p_deletes)
-    union select facility_id from public.batches where batch_id in (select x->>'batchId' from jsonb_array_elements(p_upserts) x)
+    union select facility_id from public.batches where workspace_id = me.workspace_id and batch_id = any(p_deletes)
+    union select facility_id from public.batches where workspace_id = me.workspace_id and batch_id in (select x->>'batchId' from jsonb_array_elements(p_upserts) x)
   ) s where f is not null;
 
   if me.role <> 'manager' then
@@ -199,33 +297,33 @@ begin
     end if;
   end if;
 
-  delete from public.batches where batch_id = any(p_deletes);
+  delete from public.batches where workspace_id = me.workspace_id and batch_id = any(p_deletes);
 
-  insert into public.batches (batch_id, facility_id, medicine_id, quantity, expiry_date, available_from, source, updated_at, updated_by)
-  select x->>'batchId', x->>'facilityId', x->>'medicineId', (x->>'quantity')::int, (x->>'expiryDate')::date,
+  insert into public.batches (workspace_id, batch_id, facility_id, medicine_id, quantity, expiry_date, available_from, source, updated_at, updated_by)
+  select me.workspace_id, x->>'batchId', x->>'facilityId', x->>'medicineId', (x->>'quantity')::int, (x->>'expiryDate')::date,
          nullif(x->>'availableFrom','')::date, x->>'source', now(), me.id
   from jsonb_array_elements(p_upserts) x
-  on conflict (batch_id) do update set
+  on conflict (workspace_id, batch_id) do update set
     facility_id = excluded.facility_id, medicine_id = excluded.medicine_id, quantity = excluded.quantity,
     expiry_date = excluded.expiry_date, available_from = excluded.available_from, source = excluded.source,
     updated_at = now(), updated_by = me.id;
 
   if p_usage_delete_from is not null then
-    delete from public.daily_usage where day >= p_usage_delete_from;
+    delete from public.daily_usage where workspace_id = me.workspace_id and day >= p_usage_delete_from;
   end if;
-  insert into public.daily_usage (facility_id, medicine_id, day, units)
-  select x->>'f', x->>'m', (x->>'day')::date, (x->>'units')::int from jsonb_array_elements(p_usage) x
-  on conflict (facility_id, medicine_id, day) do update set units = excluded.units;
+  insert into public.daily_usage (workspace_id, facility_id, medicine_id, day, units)
+  select me.workspace_id, x->>'f', x->>'m', (x->>'day')::date, (x->>'units')::int from jsonb_array_elements(p_usage) x
+  on conflict (workspace_id, facility_id, medicine_id, day) do update set units = excluded.units;
 
   update public.network_meta set
     version = version + 1,
     today = coalesce(p_today, today),
     history_days = coalesce(p_history_days, history_days),
     updated_at = now(), updated_by = me.id
-  where id = 1 returning version into new_version;
+  where workspace_id = me.workspace_id returning version into new_version;
 
-  insert into public.audit_log (user_id, actor, kind, message, facility_ids, version, details)
-  values (me.id, coalesce(me.full_name, me.email), p_kind, p_message, touched, new_version,
+  insert into public.audit_log (workspace_id, user_id, actor, kind, message, facility_ids, version, details)
+  values (me.workspace_id, me.id, coalesce(me.full_name, me.email), p_kind, p_message, touched, new_version,
           jsonb_build_object('upserts', jsonb_array_length(p_upserts), 'deletes', coalesce(array_length(p_deletes,1),0),
                              'usageRows', jsonb_array_length(p_usage)));
   return new_version;
@@ -259,14 +357,14 @@ create table if not exists public.sms_log (
 );
 alter table public.sms_log enable row level security;
 drop policy if exists read_sms_log on public.sms_log;
-create policy read_sms_log on public.sms_log for select to authenticated using (public.is_manager());
+create policy read_sms_log on public.sms_log for select to authenticated using (public.is_admin());
 
 -- Returns true for exactly one caller per alert key.
 create or replace function public.claim_alert(p_key text) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if not public.is_member() then raise exception 'not approved' using errcode = '42501'; end if;
+  if not public.is_member() or public.is_sandbox() then raise exception 'not approved' using errcode = '42501'; end if;
   insert into public.sms_log (key, triggered_by) values (p_key, auth.uid()) on conflict (key) do nothing;
   get diagnostics n = row_count;
   return n = 1;
@@ -275,7 +373,7 @@ end $$;
 create or replace function public.finish_alert(p_key text, p_status text, p_recipients int, p_details jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_member() then raise exception 'not approved' using errcode = '42501'; end if;
+  if not public.is_member() or public.is_sandbox() then raise exception 'not approved' using errcode = '42501'; end if;
   update public.sms_log set status = p_status, recipients = p_recipients, details = p_details
   where key = p_key and triggered_by = auth.uid();
 end $$;
@@ -285,7 +383,7 @@ end $$;
 create or replace function public.alert_recipients(p_facility text) returns table (name text, phone text, lang text)
 language sql stable security definer set search_path = public as $$
   select coalesce(full_name, email), phone, sms_lang from public.profiles
-  where approved and phone is not null
+  where approved and phone is not null and not sandbox
     and (role = 'manager' or (p_facility is not null and facility_id = p_facility))
 $$;
 
@@ -328,7 +426,7 @@ create table if not exists public.client_errors (
 );
 alter table public.client_errors enable row level security;
 drop policy if exists read_errors on public.client_errors;
-create policy read_errors on public.client_errors for select to authenticated using (public.is_manager());
+create policy read_errors on public.client_errors for select to authenticated using (public.is_admin());
 
 -- ───────────────────────── Rate limiting (shared by every server instance) ─────────────────────────
 -- Counts AI/API calls per signed-in user per minute and per day. The user is always auth.uid(),

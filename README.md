@@ -50,7 +50,7 @@ With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, 
 1. Create a free project at [supabase.com](https://supabase.com). Open the **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
 2. Copy the project URL, the anon key and the service-role key (Project Settings → API) into `.env.local`. See `.env.example`.
 3. `npm run seed:cloud` loads the starting network.
-4. `npm run dev`. Sign up: the first account becomes the district manager. Approve other accounts and assign facilities under **⋯ → Team**.
+4. `npm run seed:cloud`, then `npm run dev`. Sign up: the first account manages the main network (approve staff and assign facilities under **⋯ → Team**). **Every other sign-up gets a private sandbox**: its own copy of the network, with the owner as its manager, instantly and with no approval. Nobody can see or change anyone else's sandbox (row-level security, 20 automated checks). Sandboxes are capped at 80 to stay inside the free database; `npm run purge:sandboxes -- 14` removes ones older than 14 days.
 
 `npm test` runs the sync tests and 32 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
 

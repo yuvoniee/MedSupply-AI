@@ -54,7 +54,7 @@ flowchart LR
 | Optimisation | **javascript-lp-solver** (linear programming) | Network-wide redistribution with cold-chain, distance and expiry constraints. Compared live against a greedy planner. |
 | AI | **Google Gemini** via `@google/genai` | Plain-English explanations, a function-calling assistant that runs the engine's tools, and vision to read handwritten stock cards into a JSON schema. |
 | Database | **Supabase Postgres** | Relational data with real constraints (foreign keys, checks), row-level security, and SQL functions for atomic writes. |
-| Auth | **Supabase Auth** | Email and password sign-in. New accounts wait for a manager. The first account becomes the manager. |
+| Auth | **Supabase Auth** | Email and password sign-in. The first account manages the main network; every later account gets a private sandbox (a copy of the template network) and manages only that. Past 80 sandboxes, new accounts wait for a manager. |
 | Real time | **Supabase Realtime** (Postgres change feed + presence) | Every screen updates moments after any change, and shows who is online. |
 | Hosting | **Vercel** (app) + **Supabase** (data) | Managed, free tiers, HTTPS, global CDN. |
 | Testing | Node `assert` + **PGlite** (Postgres compiled to WebAssembly) | The real schema and security rules are tested in-process. No Docker or cloud project is needed. |
@@ -74,7 +74,8 @@ erDiagram
   batches    { text batch_id PK  text facility_id FK  text medicine_id FK  int quantity  date expiry_date  date available_from  text source }
   daily_usage { text facility_id PK  text medicine_id PK  date day PK  int units }
   network_meta { int id PK  date today  int history_days  bigint version }
-  profiles   { uuid id PK  text email  text role  text facility_id FK  bool approved }
+  profiles   { uuid id PK  text email  text role  text facility_id FK  bool approved  uuid workspace_id FK  bool sandbox }
+  workspaces { uuid id PK  text kind (main | template | sandbox)  uuid owner }   -- batches, daily_usage, network_meta, audit_log are keyed by workspace_id
   audit_log  { bigint id PK  timestamptz at  uuid user_id  text kind  text message  text_array facility_ids  bigint version }
 ```
 

@@ -62,7 +62,15 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
       <button onClick={signOut} className="mt-4 w-full rounded-lg border border-slate-300 py-2 text-sm hover:bg-slate-50">Sign out</button>
     </Card>
   );
-  return <>{children({ profile, signOut })}</>;
+  return <>{profile.sandbox && <SandboxBar />}{children({ profile, signOut })}</>;
+}
+
+function SandboxBar() {
+  return (
+    <div className="bg-blue-600 px-4 py-1.5 text-center text-sm text-white">
+      Your private sandbox: you manage your own copy of the network, and nothing you do here affects anyone else.
+    </div>
+  );
 }
 
 function DemoBar() {
@@ -120,9 +128,9 @@ function SignIn() {
       </p>
       <div className="mt-5 border-t border-slate-200 pt-4">
         <button onClick={enterDemo} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><PlayCircle size={16} /> Try the demo, no account needed</button>
-        <p className="mt-2 text-center text-xs text-slate-500">Opens the full dashboard on a simulated 6-clinic network. Nothing is shared or saved online.</p>
+        <p className="mt-2 text-center text-xs text-slate-500">Opens the full dashboard on a simulated 6-clinic network. Nothing is saved online.</p>
       </div>
-      {mode === "up" && <p className="mt-2 text-center text-xs text-slate-400">The first account becomes the district manager. Everyone else waits for the manager's approval.</p>}
+      {mode === "up" && <p className="mt-2 text-center text-xs text-slate-400">Every account gets its own private copy of the network and is its manager. Nothing you change is visible to anyone else.</p>}
     </Card>
   );
 }
