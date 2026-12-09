@@ -119,7 +119,7 @@ export default function Drawer({
           </div>
           <div className="flex items-center gap-3">
             <Pill risk={s.risk} />
-            <button onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-slate-700">
+            <button onClick={onClose} aria-label="Close" className="text-2xl leading-none text-slate-400 hover:text-slate-700">
               ×
             </button>
           </div>

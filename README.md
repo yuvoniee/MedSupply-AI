@@ -25,7 +25,8 @@ Requires **Node.js 22.18 or newer** (24 recommended).
 ```bash
 npm install
 npm run dev        # open http://localhost:3000
-npm test           # 10 sync + 9 logic + 5 API + 57 database security checks, no cloud needed
+npm test           # 10 sync + 9 logic + 77 unit and screen tests + 5 API + 57 database security checks, no cloud needed
+npm run coverage   # the same unit and screen tests with a coverage report (about 74 % of lines)
 ```
 
 With no `.env.local` the app runs in **demo mode**: the full dashboard, forecasts, transfers, orders, Focus view, Hindi, dark mode and exports all work on a simulated 6-facility network, saved in your browser.
@@ -52,7 +53,7 @@ With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, 
 3. `npm run seed:cloud` loads the starting network.
 4. `npm run seed:cloud`, then `npm run dev`. Sign up: the first account manages the main network (approve staff and assign facilities under **⋯ → Team**). **Every other sign-up gets a private sandbox**: its own copy of the network, with the owner as its manager, instantly and with no approval. Nobody can see or change anyone else's sandbox (row-level security, 20 automated checks). Sandboxes are capped at 80 to stay inside the free database; `npm run purge:sandboxes -- 14` removes ones older than 14 days.
 
-`npm test` runs the sync and logic tests and 57 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
+`npm test` runs the sync, logic, unit and screen tests (the whole dashboard is rendered and clicked through in a simulated browser) and 57 database security checks against the real schema in an in-process Postgres. No cloud project is needed.
 
 **Full architecture, tech stack, security model and scaling plan:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 

@@ -133,7 +133,7 @@ export default function Assistant({
           <div className="text-sm font-semibold">Supply assistant</div>
           <div className="text-[11px] text-slate-300">Gemini + the MedSupply engine · every number comes from the engine</div>
         </div>
-        <button onClick={onClose} className="text-xl leading-none text-slate-300 hover:text-white">
+        <button onClick={onClose} aria-label="Close" className="text-xl leading-none text-slate-300 hover:text-white">
           ×
         </button>
       </div>

@@ -62,7 +62,7 @@ export default function TeamPanel({
       >
         <div className="flex items-start justify-between">
           <h2 className="text-lg font-semibold">Team</h2>
-          <button onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-slate-700">
+          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none text-slate-400 hover:text-slate-700">
             ×
           </button>
         </div>

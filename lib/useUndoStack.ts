@@ -13,8 +13,10 @@ export function useUndoStack<T>(resetKey: unknown) {
   return {
     items,
     last: items[items.length - 1] as T | undefined,
-    push: (item: T) => setState({ key: resetKey, items: [...items.slice(-(MAX_STEPS - 1)), item] }),
-    pop: () => setState({ key: resetKey, items: items.slice(0, -1) }),
+    // functional updates, so several pushes in one event are all kept
+    push: (item: T) =>
+      setState((s) => ({ key: resetKey, items: [...(Object.is(s.key, resetKey) ? s.items : []).slice(-(MAX_STEPS - 1)), item] })),
+    pop: () => setState((s) => ({ key: resetKey, items: (Object.is(s.key, resetKey) ? s.items : []).slice(0, -1) })),
     clear: () => setState({ key: resetKey, items: [] }),
   };
 }

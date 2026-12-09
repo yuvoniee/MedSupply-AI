@@ -40,7 +40,7 @@ export default function SmsPhone({ messages, onClose, me }: { messages: Sms[]; o
               ⚙
             </button>
           )}
-          <button onClick={onClose} className="text-lg leading-none text-slate-400 hover:text-slate-700">
+          <button onClick={onClose} aria-label="Close" className="text-lg leading-none text-slate-400 hover:text-slate-700">
             ×
           </button>
         </div>

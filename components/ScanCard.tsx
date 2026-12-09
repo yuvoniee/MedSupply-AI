@@ -90,7 +90,7 @@ export default function ScanCard({
               catalogue, and nothing changes until you confirm.
             </p>
           </div>
-          <button onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-slate-700">
+          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none text-slate-400 hover:text-slate-700">
             ×
           </button>
         </div>
