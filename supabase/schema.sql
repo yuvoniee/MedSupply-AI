@@ -329,3 +329,32 @@ create table if not exists public.client_errors (
 alter table public.client_errors enable row level security;
 drop policy if exists read_errors on public.client_errors;
 create policy read_errors on public.client_errors for select to authenticated using (public.is_manager());
+
+-- ───────────────────────── Rate limiting (shared by every server instance) ─────────────────────────
+-- Counts AI/API calls per signed-in user per minute and per day. The user is always auth.uid(),
+-- so nobody can spend or reset someone else's quota. Returns true when the call is allowed.
+create table if not exists public.rate_hits (
+  user_id uuid not null,
+  bucket text not null,            -- 'm:<minute>' or 'd:<day>'
+  n int not null default 0,
+  primary key (user_id, bucket)
+);
+alter table public.rate_hits enable row level security; -- no policies: only the function below touches it
+
+create or replace function public.take_rate(p_per_minute int default 30, p_per_day int default 300)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); m int; d int;
+begin
+  if uid is null then return false; end if;
+  insert into rate_hits as r values (uid, 'm:' || to_char(now() at time zone 'utc', 'YYYYMMDDHH24MI'), 1)
+    on conflict (user_id, bucket) do update set n = r.n + 1 returning n into m;
+  insert into rate_hits as r values (uid, 'd:' || to_char(now() at time zone 'utc', 'YYYYMMDD'), 1)
+    on conflict (user_id, bucket) do update set n = r.n + 1 returning n into d;
+  if random() < 0.01 then -- occasional cleanup of old counters
+    delete from rate_hits where bucket < 'm:' || to_char(now() at time zone 'utc' - interval '1 hour', 'YYYYMMDDHH24MI') and bucket like 'm:%'
+       or bucket < 'd:' || to_char(now() at time zone 'utc' - interval '2 days', 'YYYYMMDD') and bucket like 'd:%';
+  end if;
+  return m <= least(p_per_minute, 30) and d <= least(p_per_day, 300);
+end $$;
+revoke all on function public.take_rate from public, anon;
+grant execute on function public.take_rate to authenticated;

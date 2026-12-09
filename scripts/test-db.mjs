@@ -110,5 +110,15 @@ await db.exec("reset role"); await db.query("update profiles set approved = fals
 ok((await db.query("select count(*)::int n from usage_series()")).rows[0].n === 0, "unapproved users get no usage history (row-level security applies)");
 ok(!!(await tryq("insert into client_errors (message) values ('x')")).e, "browsers cannot write the error log directly");
 await db.exec("reset role");
+// ── shared rate limit ──
+await as(MGR);
+let allowed = 0; for (let i = 0; i < 32; i++) if ((await db.query("select take_rate() ok")).rows[0].ok) allowed++;
+ok(allowed === 30, "rate limit allows 30 calls a minute per user, then refuses");
+ok((await db.query("select take_rate(1000, 1000) ok")).rows[0].ok === false, "callers cannot raise their own limit");
+await db.exec("reset role"); await as(PH);
+ok((await db.query("select take_rate() ok")).rows[0].ok === true, "each user has their own quota");
+await tryq("update rate_hits set n = 0"); await tryq("delete from rate_hits");
+await db.exec("reset role");
+ok((await db.query("select count(*)::int n from rate_hits")).rows[0].n >= 3, "users cannot reset their counters directly");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1,7 +1,8 @@
 /**
  * Server-side guard for the AI routes. In cloud mode only signed-in, approved
  * users may call Gemini, so the API key cannot be drained by strangers.
- * Also a simple per-user rate limit (per server instance).
+ * Per-user limits (30/minute, 300/day) are counted in Supabase, so they hold across
+ * every server instance; the in-memory limits are a first, cheap line of defence.
  */
 import { createClient } from "@supabase/supabase-js";
 
@@ -39,6 +40,8 @@ export async function guard(req: Request, { maxBytes = 64_000 }: { maxBytes?: nu
   if (!user) return Response.json({ error: "Your session has expired. Sign in again." }, { status: 401 });
   const { data: ok } = await db.rpc("is_member");
   if (!ok) return Response.json({ error: "Your account is waiting for a manager's approval." }, { status: 403 });
+  const { data: allowed, error } = await db.rpc("take_rate");
+  if (!error && allowed === false) return Response.json({ error: "You've reached the AI limit for now (30 a minute, 300 a day). Try again later." }, { status: 429 });
   if (tooMany(hits, user.id, LIMIT)) return Response.json({ error: "Too many AI requests. Wait a minute and try again." }, { status: 429 });
   return null;
 }

@@ -1,0 +1,49 @@
+# Tests, type checks and a dependency audit on every push, plus a check of the live site
+# every 6 hours. GitHub emails the repository owner whenever a run fails.
+name: checks
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Dependency audit (production packages, high severity and up)
+        run: npm audit --omit=dev --audit-level=high
+
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Live site is up and healthy
+        run: |
+          body=$(curl -sf --max-time 30 https://medsupply-ai-nine.vercel.app/api/health)
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"'
+          echo "$body" | grep -q '"database":"ok"'
+      - name: Security headers are present
+        run: |
+          h=$(curl -sI --max-time 30 https://medsupply-ai-nine.vercel.app/)
+          for x in content-security-policy x-frame-options x-content-type-options strict-transport-security; do
+            echo "$h" | grep -qi "^$x:" || { echo "missing $x"; exit 1; }
+          done
+      - name: Dependency audit (weekly check of new advisories)
+        if: github.event_name == 'schedule'
+        run: |
+          git clone --depth 1 https://github.com/${{ github.repository }} app && cd app
+          npm audit --omit=dev --audit-level=high --package-lock-only
