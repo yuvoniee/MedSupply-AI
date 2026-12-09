@@ -7,7 +7,7 @@ export default function Welcome({ critical, transfers, onStart }: { critical: nu
   const tr = useTr();
   const o = real.overall;
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/60 p-4">
       <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-blue-700">MedSupply AI</div>
         <h2 className="text-2xl font-semibold leading-tight">

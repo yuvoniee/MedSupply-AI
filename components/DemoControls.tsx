@@ -22,7 +22,7 @@ export default function DemoControls({ mult, onMult, onAdvance, onToggleGuidedDe
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-full border border-slate-200 bg-white/95 p-1 text-sm opacity-80 shadow-lg backdrop-blur hover:opacity-100">
+    <div className="fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] items-center gap-2 overflow-x-auto whitespace-nowrap rounded-full border border-slate-200 bg-white/95 p-1 text-sm opacity-80 shadow-lg hover:opacity-100">
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label="Demo controls"

@@ -97,9 +97,15 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
 
   // ── analysis ──
   const deferredMult = useDeferredValue(mult);
+  // The first screen uses the fast pass (stock, risk, transfers); the probability simulation joins right after it is painted.
+  const [detailed, setDetailed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDetailed(true), 50);
+    return () => clearTimeout(t);
+  }, []);
   const a = useMemo(
-    () => analyse(ds, { demandMultiplier: deferredMult, overrides, monteCarlo: true, comparePlanners: true }),
-    [ds, deferredMult, overrides],
+    () => analyse(ds, { demandMultiplier: deferredMult, overrides, monteCarlo: detailed, comparePlanners: true }),
+    [ds, deferredMult, overrides, detailed],
   );
   const F = useMemo(() => Object.fromEntries(ds.facilities.map((f) => [f.id, f])), [ds]);
   const M = useMemo(() => Object.fromEntries(ds.medicines.map((m) => [m.id, m])), [ds]);
@@ -129,7 +135,7 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
     procurement,
     F,
     M,
-    ready: !(cloud && sync.state === "loading"),
+    ready: detailed && !(cloud && sync.state === "loading"),
     live: !!cloud,
   });
   const addLog = useCallback((kind: LogEntry["kind"], text: string) => setLog((l) => [{ at: ds.today, text, kind }, ...l]), [ds.today]);
