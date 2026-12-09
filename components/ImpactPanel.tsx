@@ -112,7 +112,7 @@ export default function ImpactPanel({
           </table>
           <div className="flex justify-between border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
             <span>MedSupply AI made {a.transfers} transfers between facilities. Same demand in both runs.</span>
-            <button onClick={onRun} className="text-blue-600 hover:underline">
+            <button onClick={onRun} className="text-blue-700 hover:underline">
               Re-run
             </button>
           </div>

@@ -120,8 +120,19 @@ function DemoBar() {
   );
 }
 
+/** Shown while the browser starts up. It is part of the server-rendered page, so there is something real to see straight away. */
 function Splash({ text }: { text: string }) {
-  return <div className="grid min-h-screen place-items-center text-sm text-slate-500">{text}</div>;
+  return (
+    <Card title="Stop medicine stock-outs before they happen">
+      <p className="text-sm text-slate-600">
+        Forecasts demand at every clinic, flags the medicines about to run out, and proposes transfers and orders a district manager can
+        approve in one click.
+      </p>
+      <p className="mt-3 text-xs text-slate-500" role="status">
+        {text}
+      </p>
+    </Card>
+  );
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -208,7 +219,7 @@ function SignIn() {
             setMode(mode === "in" ? "up" : "in");
             setMsg(null);
           }}
-          className="text-blue-600 hover:underline"
+          className="text-blue-700 hover:underline"
         >
           {mode === "in" ? "Create an account" : "Sign in"}
         </button>
