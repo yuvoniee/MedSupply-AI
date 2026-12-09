@@ -11,16 +11,20 @@ export default function TeamPanel({ me, online, facilities, onClose }: { me: Pro
   const isManager = me.role === "manager";
   const fname = (id: string | null) => facilities.find((f) => f.id === id)?.name ?? "—";
 
-  async function load() {
-    const { data, error } = await supabase!.from("profiles").select("*").order("created_at");
-    if (error) setErr(error.message); else setPeople(data as Profile[]);
-  }
-  useEffect(() => { if (isManager) void load(); }, [isManager]);
+  const fetchPeople = () => supabase!.from("profiles").select("*").order("created_at");
+  const show = ({ data, error }: Awaited<ReturnType<typeof fetchPeople>>) => { if (error) setErr(error.message); else setPeople(data as Profile[]); };
+  useEffect(() => {
+    if (!isManager) return;
+    let live = true;
+    void supabase!.from("profiles").select("*").order("created_at").then((r) => { if (live) show(r); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per role; show only sets state
+  }, [isManager]);
 
   async function save(p: Profile, patch: Partial<Profile>) {
     if (p.id === me.id && (patch.role === "pharmacist" || patch.approved === false)) { setErr("You cannot demote or remove yourself."); return; }
     const { error } = await supabase!.from("profiles").update(patch).eq("id", p.id);
-    if (error) setErr(error.message); else { setErr(null); void load(); }
+    if (error) setErr(error.message); else { setErr(null); void fetchPeople().then(show); }
   }
 
   return (

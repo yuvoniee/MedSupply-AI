@@ -70,7 +70,7 @@ const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 interface Acc { absErr: number; absErrNaive: number; actual: number; inBand: number; points: number; methods: Record<string, number> }
 const perGroup: Record<string, unknown> = {};
-let T: Acc = { absErr: 0, absErrNaive: 0, actual: 0, inBand: 0, points: 0, methods: {} };
+const T: Acc = { absErr: 0, absErrNaive: 0, actual: 0, inBand: 0, points: 0, methods: {} };
 const policyTotals = { ms: { stockoutDays: 0, unmet: 0, demand: 0, avgStock: 0 }, rule: { stockoutDays: 0, unmet: 0, demand: 0, avgStock: 0 } };
 
 for (const [g, s] of Object.entries(series)) {

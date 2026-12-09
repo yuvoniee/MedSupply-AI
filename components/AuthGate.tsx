@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { useHydrated } from "@/lib/useHydrated.ts";
 import type { Session } from "@supabase/supabase-js";
 import { cloudConfigured, demoMode, enterDemo, exitDemo, supabase, type Profile } from "@/lib/cloud/client.ts";
 import { PlayCircle } from "lucide-react";
@@ -13,8 +14,7 @@ export interface CloudUser { profile: Profile; signOut: () => void }
 export default function AuthGate({ children }: { children: (user: CloudUser | null) => ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [mounted, setMounted] = useState(false); // demo choice lives in this browser: match the server's first render
-  useEffect(() => setMounted(true), []);
+  const mounted = useHydrated(); // the demo choice lives in this browser: match the server's first render
 
   useEffect(() => {
     if (!supabase) return;
@@ -25,11 +25,11 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
 
   const userId = session?.user.id;
   useEffect(() => {
-    if (!supabase || !session) { setProfile(null); return; }
+    if (!supabase || !userId) return;
     let stop = false, ready = false;
     const load = async () => {
-      const KEY = `medsupply-profile-${session.user.id}`;
-      const { data, error } = await supabase!.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+      const KEY = `medsupply-profile-${userId}`;
+      const { data, error } = await supabase!.from("profiles").select("*").eq("id", userId).maybeSingle();
       let p = data as Profile | null;
       if (p) localStorage.setItem(KEY, JSON.stringify(p));
       else if (error) { try { p = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { p = null; } } // offline: last known profile
@@ -48,21 +48,22 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
   }
   if (session === undefined) return <Splash text="Connecting…" />;
   if (!session) return <SignIn />;
-  if (!profile) return <Splash text="Loading your profile…" />;
+  const me = session && profile?.id === session.user.id ? profile : null; // ignore a profile left over from a previous sign-in
+  if (!me) return <Splash text="Loading your profile…" />;
   const signOut = () => void supabase!.auth.signOut();
-  if (!profile.approved) return (
+  if (!me.approved) return (
     <Card title="Waiting for approval">
-      <p className="text-sm text-slate-600">Signed in as <b>{profile.email}</b>. A district manager needs to approve your account and assign you to a facility. This page updates by itself once they do.</p>
+      <p className="text-sm text-slate-600">Signed in as <b>{me.email}</b>. A district manager needs to approve your account and assign you to a facility. This page updates by itself once they do.</p>
       <button onClick={signOut} className="mt-4 w-full rounded-lg border border-slate-300 py-2 text-sm hover:bg-slate-50">Sign out</button>
     </Card>
   );
-  if (profile.role === "pharmacist" && !profile.facility_id) return (
+  if (me.role === "pharmacist" && !me.facility_id) return (
     <Card title="No facility assigned">
       <p className="text-sm text-slate-600">Your account is approved but not linked to a facility yet. Ask your district manager to assign one.</p>
       <button onClick={signOut} className="mt-4 w-full rounded-lg border border-slate-300 py-2 text-sm hover:bg-slate-50">Sign out</button>
     </Card>
   );
-  return <>{profile.sandbox && <SandboxBar />}{children({ profile, signOut })}</>;
+  return <>{me.sandbox && <SandboxBar />}{children({ profile: me, signOut })}</>;
 }
 
 function SandboxBar() {

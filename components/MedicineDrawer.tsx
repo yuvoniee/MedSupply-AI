@@ -1,6 +1,7 @@
 "use client";
 /** Detail panel for one medicine at one facility: numbers, forecast, probabilities, AI explanation, actions. */
 import { useEffect, useState } from "react";
+import { useLatest } from "@/lib/useLatest.ts";
 import { aiPost } from "@/lib/aiCache.ts";
 import type { Analysis } from "@/lib/engine.ts";
 import type { Dataset, StockStatus, TransferProposal } from "@/lib/types.ts";
@@ -16,7 +17,10 @@ export default function Drawer({ onClose, ds, whatIf, autoExplain, status: s, al
   const f = ds.facilities.find((x) => x.id === s.facilityId)!;
   const m = ds.medicines.find((x) => x.id === s.medicineId)!;
   const name = (id: string) => ds.facilities.find((x) => x.id === id)!.name;
-  const [explain, setExplain] = useState<{ text: string; source: string } | null>(null);
+  // the explanation belongs to one medicine, facility, day and scenario: it disappears when any of them changes
+  const key = `${s.facilityId}:${s.medicineId}:${ds.today}:${whatIf}`;
+  const [explained, setExplained] = useState<{ key: string; value: { text: string; source: string } } | null>(null);
+  const explain = explained?.key === key ? explained.value : null;
   const [loading, setLoading] = useState(false);
 
   async function askAI() {
@@ -39,11 +43,14 @@ export default function Drawer({ onClose, ds, whatIf, autoExplain, status: s, al
     };
     try {
       const { data } = await aiPost<{ source?: string }>("/api/explain", { ...ctx, whatIf }, (d) => d.source === "gemini");
-      setExplain(data as never);
+      setExplained({ key, value: data as never });
     } finally { setLoading(false); }
   }
-  useEffect(() => { setExplain(null); }, [s.facilityId, s.medicineId, ds.today, whatIf]);
-  useEffect(() => { if (autoExplain && !explain && !loading) void askAI(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [autoExplain, s.facilityId, s.medicineId]);
+  const latest = useLatest({ askAI, explain, loading });
+  useEffect(() => {
+    const { askAI: ask, explain: current, loading: busy } = latest.current;
+    if (autoExplain && !current && !busy) void ask();
+  }, [autoExplain, s.facilityId, s.medicineId, latest]);
 
   return (
     <div className="fixed inset-0 z-20 flex justify-end bg-slate-900/30" onClick={onClose}>

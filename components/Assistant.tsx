@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Content, Part } from "@google/genai";
 import { aiPost } from "@/lib/aiCache.ts";
+import { useLatest } from "@/lib/useLatest.ts";
 import { offlineAnswer } from "@/lib/offlineAssistant.ts";
 import { executeTool, type AgentWorld } from "@/lib/agentTools.ts";
 
@@ -33,12 +34,12 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const sentInitial = useRef<string | null>(null);
+  const sendLatest = useLatest(send);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [bubbles, busy]);
   useEffect(() => {
-    if (initialPrompt && sentInitial.current !== initialPrompt) { sentInitial.current = initialPrompt; void send(initialPrompt); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPrompt]);
+    if (initialPrompt && sentInitial.current !== initialPrompt) { sentInitial.current = initialPrompt; void sendLatest.current(initialPrompt); }
+  }, [initialPrompt, sendLatest]);
 
   async function send(text: string) {
     if (!text.trim() || busy) return;
@@ -98,7 +99,7 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
       <div className="flex-1 space-y-2 overflow-y-auto p-4 text-sm">
         {!bubbles.length && (
           <div className="space-y-2">
-            <p className="text-slate-500">Ask about stock, shortages or "what if" scenarios. The assistant can run scenarios on the dashboard for you.</p>
+            <p className="text-slate-500">Ask about stock, shortages or &quot;what if&quot; scenarios. The assistant can run scenarios on the dashboard for you.</p>
             {SUGGESTIONS.map((s) => (
               <button key={s} onClick={() => send(s)} className="block w-full rounded-lg border border-slate-200 px-3 py-2 text-left text-slate-700 hover:border-blue-400 hover:bg-blue-50">{s}</button>
             ))}

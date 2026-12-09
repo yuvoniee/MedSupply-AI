@@ -16,17 +16,20 @@ export const batchRow = (b: Batch): BatchRow => ({
   expiry_date: b.expiryDate, available_from: b.availableFrom ?? null, source: b.source ?? null,
 });
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export const toFacility = (r: any): Facility => ({ id: r.id, name: r.name, type: r.type, lat: r.lat, lng: r.lng, coldStorage: r.cold_storage });
-export const toMedicine = (r: any): Medicine => ({
+/** Rows as Postgres returns them. */
+interface FacilityDb { id: string; name: string; type: Facility["type"]; lat: number; lng: number; cold_storage: boolean }
+interface MedicineDb { id: string; name: string; category: Medicine["category"]; unit_cost: number | string; lead_time_days: number; essential: boolean; cold_chain: boolean; units_per_crate: number }
+interface BatchDb { batch_id: string; facility_id: string; medicine_id: string; quantity: number; expiry_date: string; available_from?: string | null; source?: string | null }
+
+export const toFacility = (r: FacilityDb): Facility => ({ id: r.id, name: r.name, type: r.type, lat: r.lat, lng: r.lng, coldStorage: r.cold_storage });
+export const toMedicine = (r: MedicineDb): Medicine => ({
   id: r.id, name: r.name, category: r.category, unitCost: Number(r.unit_cost), leadTimeDays: r.lead_time_days,
   essential: r.essential, coldChain: r.cold_chain, unitsPerCrate: r.units_per_crate,
 });
-export const toBatch = (r: any): Batch => ({
+export const toBatch = (r: BatchDb): Batch => ({
   batchId: r.batch_id, facilityId: r.facility_id, medicineId: r.medicine_id, quantity: r.quantity, expiryDate: r.expiry_date,
   ...(r.available_from ? { availableFrom: r.available_from } : {}), ...(r.source ? { source: r.source } : {}),
 });
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** history[f][m][i] is the day (today − len + i). */
 export function usageRows(ds: Dataset, fromDay?: string): UsageRow[] {

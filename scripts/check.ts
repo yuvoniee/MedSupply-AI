@@ -19,5 +19,5 @@ t = performance.now();
 const days = Number(process.argv[2] ?? 30);
 const imp = await runImpact(ds, days, {});
 console.log(`impact ${days}d: ${Math.round(performance.now() - t)} ms`);
-const strip = (s: any) => ({ ...s, daily: undefined });
+const strip = <T extends object>(s: T) => ({ ...s, daily: undefined });
 console.log("BAU", strip(imp.businessAsUsual)); console.log("AI ", strip(imp.medsupply));

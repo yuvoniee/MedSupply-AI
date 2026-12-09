@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const schema = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
 const db = new PGlite({ extensions: { pgcrypto } });
 let pass = 0, fail = 0;
-const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${m}`); };
+const ok = (c, m) => { if (c) pass++; else fail++; console.log(`${c ? "PASS" : "FAIL"}  ${m}`); };
 const tryq = async (sql, p) => { try { return { r: await db.query(sql, p) }; } catch (e) { return { e }; } };
 
 // minimal stand-in for what Supabase provides

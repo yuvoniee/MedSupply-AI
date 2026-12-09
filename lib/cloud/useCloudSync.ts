@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Dataset } from "../types.ts";
+import { useLatest } from "../useLatest.ts";
 import { supabase, type Profile } from "./client.ts";
 import { buildHistory, diff, rebase, toBatch, toFacility, toMedicine, type UsageRow } from "./mapping.ts";
 
@@ -65,10 +66,8 @@ export function useCloudSync({ profile, ds, setDs, log }: {
   const inflight = useRef(false);
   const [tick, setTick] = useState(0);
   const [remoteRev, setRemoteRev] = useState(0); // bumps whenever data is replaced from the server
-  const dsRef = useRef(ds);
-  dsRef.current = ds;
-  const logRef = useRef(log);
-  logRef.current = log;
+  const dsRef = useLatest(ds);
+  const logRef = useLatest(log);
   const committedLog = useRef<object | undefined>(log[0]); // entries before this one are not yet in the audit log
   const pendingMsg = useRef<{ kind: string; message: string } | null>(null); // message of a queued change
 
@@ -154,7 +153,7 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     }
     adopt(theirs, v);
     return true;
-  }, [adopt, clearPending]);
+  }, [adopt, clearPending, dsRef]);
 
   const pull = useCallback(async (full = false) => {
     // an unsaved local change goes first; its commit will detect any conflict
@@ -162,7 +161,7 @@ export function useCloudSync({ profile, ds, setDs, log }: {
     const r = await fetchRemote(base.current, version.current, full);
     if (!r) { setState((x) => (x === "offline" || x === "error" ? "synced" : x)); return; }
     adopt(r.next, r.version);
-  }, [fetchRemote, adopt]);
+  }, [fetchRemote, adopt, dsRef]);
 
   // initial load (or the cached copy when offline) + realtime subscription + presence
   useEffect(() => {
@@ -226,7 +225,7 @@ export function useCloudSync({ profile, ds, setDs, log }: {
       window.removeEventListener("focus", onFocus); window.removeEventListener("online", onFocus);
       if (ch) void db.removeChannel(ch);
     };
-  }, [enabled, profile, CACHE, PENDING, fetchRemote, adopt, mergeOnto, pull, refreshAudit, setDs]);
+  }, [enabled, profile, CACHE, PENDING, fetchRemote, adopt, mergeOnto, pull, refreshAudit, setDs, dsRef]);
 
   // push local changes
   useEffect(() => {
@@ -283,7 +282,7 @@ export function useCloudSync({ profile, ds, setDs, log }: {
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [enabled, ds, tick, CACHE, PENDING, fetchRemote, mergeOnto, pull, clearPending, refreshAudit]);
+  }, [enabled, ds, tick, CACHE, PENDING, fetchRemote, mergeOnto, pull, clearPending, refreshAudit, logRef]);
 
   return { enabled, remoteRev, state, pending, notice, clearNotice: () => setNotice(null), audit, online, reload: () => pull(true) };
 }

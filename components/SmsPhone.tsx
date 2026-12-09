@@ -12,6 +12,7 @@ export interface Sms { id: string; at: string; to: string; facilityId: string | 
  */
 export default function SmsPhone({ messages, onClose, me }: { messages: Sms[]; onClose: () => void; me?: Profile }) {
   const [lang, setLang] = useState<Lang>(me?.sms_lang ?? "en");
+  const [myPhone, setMyPhone] = useState<string | null>(me?.phone ?? null); // what this person has saved
   const [settings, setSettings] = useState(false);
   return (
     <div className="fixed bottom-4 right-4 z-30 w-[320px] rounded-[2rem] border-[6px] border-slate-900 bg-slate-900 shadow-2xl">
@@ -31,7 +32,7 @@ export default function SmsPhone({ messages, onClose, me }: { messages: Sms[]; o
         </div>
       </div>
       <div className="h-[400px] space-y-2 overflow-y-auto rounded-b-[1.6rem] bg-white p-3">
-        {settings && me && <MyAlerts me={me} lang={lang} onSaved={(l) => { setLang(l); setSettings(false); }} />}
+        {settings && me && <MyAlerts savedPhone={myPhone} lang={lang} onSaved={(l, p) => { setLang(l); setMyPhone(p); setSettings(false); }} />}
         {!messages.length && !settings && <p className="pt-10 text-center text-xs text-slate-400">No alerts yet</p>}
         {messages.map((m) => {
           const text = alertText(m.payload, lang);
@@ -49,8 +50,8 @@ export default function SmsPhone({ messages, onClose, me }: { messages: Sms[]; o
   );
 }
 
-function MyAlerts({ me, lang, onSaved }: { me: Profile; lang: Lang; onSaved: (l: Lang) => void }) {
-  const [phone, setPhone] = useState(me.phone ?? "");
+function MyAlerts({ savedPhone, lang, onSaved }: { savedPhone: string | null; lang: Lang; onSaved: (l: Lang, phone: string | null) => void }) {
+  const [phone, setPhone] = useState(savedPhone ?? "");
   const [l, setL] = useState<Lang>(lang);
   const [msg, setMsg] = useState<string | null>(null);
   async function save() {
@@ -58,7 +59,7 @@ function MyAlerts({ me, lang, onSaved }: { me: Profile; lang: Lang; onSaved: (l:
     if (p && !validPhone(p)) { setMsg("Use the international format, e.g. +919876543210"); return; }
     const { error } = await supabase!.rpc("set_my_alerts", { p_phone: p || null, p_lang: l });
     if (error) setMsg(/function|schema cache/i.test(error.message) ? "SMS settings need the latest database update: re-run supabase/schema.sql." : error.message);
-    else { me.phone = p || null; me.sms_lang = l; onSaved(l); }
+    else onSaved(l, p || null);
   }
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs">
