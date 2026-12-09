@@ -18,7 +18,13 @@ const h = vi.hoisted(() => {
   return { state, auth, supabase, enterDemo: vi.fn(), exitDemo: vi.fn() };
 });
 
-vi.mock("@/lib/cloud/client.ts", () => ({ supabase: h.supabase, demoMode: false, enterDemo: h.enterDemo, exitDemo: h.exitDemo }));
+vi.mock("@/lib/cloud/client.ts", () => ({
+  supabase: h.supabase,
+  cloudConfigured: true,
+  demoMode: false,
+  enterDemo: h.enterDemo,
+  exitDemo: h.exitDemo,
+}));
 
 const { default: AuthGate } = await import("../components/AuthGate.tsx");
 

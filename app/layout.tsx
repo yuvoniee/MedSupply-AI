@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("medsupply-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");if(localStorage.getItem("medsupply-hc")==="1")document.documentElement.classList.add("hc")}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("medsupply-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");if(localStorage.getItem("medsupply-hc")==="1")document.documentElement.classList.add("hc");if(localStorage.getItem("medsupply-welcomed"))document.documentElement.classList.add("welcomed")}catch(e){}`,
           }}
         />
       </head>

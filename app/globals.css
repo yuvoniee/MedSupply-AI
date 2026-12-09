@@ -286,3 +286,8 @@ details[open] > :not(summary) {
     --color-slate-500: #e2eae8;
   }
 }
+
+/* Returning visitors: the layout script adds .welcomed before first paint, so the server-rendered welcome screen never flashes. */
+html.welcomed .welcome-modal {
+  display: none;
+}

@@ -17,6 +17,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { inlineCss: true }, // the stylesheet is small: inlining it removes a request that blocks the first paint
   async headers() {
     return [
       {

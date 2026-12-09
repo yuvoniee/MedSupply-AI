@@ -25,8 +25,8 @@ Requires **Node.js 22.18 or newer** (24 recommended).
 ```bash
 npm install
 npm run dev        # open http://localhost:3000
-npm test           # 10 sync + 9 logic + 77 unit and screen tests + 5 API + 57 database security checks, no cloud needed
-npm run coverage   # the same unit and screen tests with a coverage report (about 74 % of lines)
+npm test           # 10 sync + 9 logic + 109 unit and screen tests + 5 API + 57 database security checks, no cloud needed
+npm run coverage   # the same unit and screen tests with a coverage report (about 87 % of lines)
 ```
 
 With no `.env.local` the app runs in **demo mode**: the full dashboard, forecasts, transfers, orders, Focus view, Hindi, dark mode and exports all work on a simulated 6-facility network, saved in your browser.

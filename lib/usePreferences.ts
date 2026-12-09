@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { UiLang } from "./i18n.tsx";
+import { useHydrated } from "./useHydrated.ts";
 
 const read = (key: string) => {
   try {
@@ -17,14 +18,18 @@ const write = (key: string, value: string) => {
   }
 };
 
-/** Theme and high contrast are classes on <html>; a small script in the layout sets them before first paint. */
-function useHtmlClass(className: string, storageKey: string, on: string, off: string) {
-  const [active, setActive] = useState(() => document.documentElement.classList.contains(className));
+/**
+ * Theme and high contrast are classes on <html>; a small script in the layout sets them before first paint.
+ * Until the page has hydrated the value is the server's (off), so the first render matches the server's HTML.
+ */
+function useHtmlClass(ready: boolean, className: string, storageKey: string, on: string, off: string) {
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const active = chosen ?? (ready && document.documentElement.classList.contains(className));
   const toggle = () => {
     const next = !active;
     document.documentElement.classList.toggle(className, next);
     write(storageKey, next ? on : off);
-    setActive(next);
+    setChosen(next);
   };
   return [active, toggle] as const;
 }
@@ -46,13 +51,22 @@ export interface Preferences {
   dismissWelcome: () => void;
 }
 
-/** The user's display choices, remembered in this browser. Call only after the page has hydrated. */
+/**
+ * The user's display choices, remembered in this browser. Safe to call while rendering on the server:
+ * it returns the defaults there and during hydration, then the saved choices.
+ */
 export function usePreferences(): Preferences {
-  const [lang, setLang] = useState<UiLang>(() => (read("medsupply-lang") === "hi" ? "hi" : "en"));
-  const [focus, setFocusState] = useState(() => read("medsupply-focus") === "1");
-  const [welcome, setWelcome] = useState(() => !read("medsupply-welcomed"));
-  const [dark, toggleTheme] = useHtmlClass("dark", "medsupply-theme", "dark", "light");
-  const [highContrast, toggleHighContrast] = useHtmlClass("hc", "medsupply-hc", "1", "0");
+  const ready = useHydrated();
+  const [langChoice, setLang] = useState<UiLang | null>(null);
+  const [focusChoice, setFocusState] = useState<boolean | null>(null);
+  const [welcomed, setWelcomed] = useState(false);
+  const [dark, toggleTheme] = useHtmlClass(ready, "dark", "medsupply-theme", "dark", "light");
+  const [highContrast, toggleHighContrast] = useHtmlClass(ready, "hc", "medsupply-hc", "1", "0");
+
+  const lang: UiLang = langChoice ?? (ready && read("medsupply-lang") === "hi" ? "hi" : "en");
+  const focus = focusChoice ?? (ready && read("medsupply-focus") === "1");
+  // Shown on the server too, so first-time visitors see it at once; a script in the layout hides it for returning visitors before first paint.
+  const welcome = !welcomed && !(ready && read("medsupply-welcomed"));
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -78,7 +92,7 @@ export function usePreferences(): Preferences {
     welcome,
     dismissWelcome: () => {
       write("medsupply-welcomed", "1");
-      setWelcome(false);
+      setWelcomed(true);
     },
   };
 }

@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useHydrated } from "@/lib/useHydrated.ts";
 import type { Session } from "@supabase/supabase-js";
-import { demoMode, enterDemo, exitDemo, supabase, type Profile } from "@/lib/cloud/client.ts";
+import { cloudConfigured, demoMode, enterDemo, exitDemo, supabase, type Profile } from "@/lib/cloud/client.ts";
 import { PlayCircle } from "lucide-react";
 
 export interface CloudUser {
@@ -57,7 +57,9 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
     };
   }, [userId]);
 
-  if (!mounted) return <Splash text="Connecting…" />; // the dashboard reads this browser's saved settings, so it never renders on the server
+  // With no database configured the dashboard is rendered on the server too; otherwise the sign-in state lives in this browser.
+  if (!cloudConfigured) return <>{children(null)}</>;
+  if (!mounted) return <Splash text="Connecting…" />;
   if (!supabase)
     return (
       <>

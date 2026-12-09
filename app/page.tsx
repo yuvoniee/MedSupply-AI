@@ -1,8 +1,6 @@
 "use client";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { analyse, type Analysis } from "@/lib/engine.ts";
+import { useCallback, useEffect, useState } from "react";
 import { applyPurchase, applyStockCount, applyTransfer, simulateDays } from "@/lib/actions.ts";
-import { planDeliveryRuns } from "@/lib/routes.ts";
 import { runImpact } from "@/lib/impact.ts";
 import type { AgentWorld } from "@/lib/agentTools.ts";
 import type { Dataset, DeliveryRun, TransferProposal } from "@/lib/types.ts";
@@ -10,6 +8,8 @@ import { INITIAL, NO_PREVENTED, STORE, loadSaved, saveState, type LogEntry, type
 import { DEMO_STEPS, type Scene } from "@/lib/demoScript.ts";
 import { LangContext } from "@/lib/i18n.tsx";
 import { useAlerts } from "@/lib/useAlerts.ts";
+import { transferKey, useAnalysis } from "@/lib/useAnalysis.ts";
+import { useHydrated } from "@/lib/useHydrated.ts";
 import { useLatest } from "@/lib/useLatest.ts";
 import { usePreferences } from "@/lib/usePreferences.ts";
 import { useUndoStack } from "@/lib/useUndoStack.ts";
@@ -45,7 +45,6 @@ export default function Home() {
   return <AuthGate>{(user) => <Dashboard cloud={user} />}</AuthGate>;
 }
 
-const transferKey = (t: TransferProposal) => `${t.medicineId}:${t.fromFacilityId}>${t.toFacilityId}`;
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 interface Snapshot {
@@ -62,7 +61,11 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const store = cloud ? `${STORE}-cloud-${cloud.profile.id}` : STORE;
 
   // ── state that survives a reload ──
-  const [saved] = useState(() => loadSaved(store));
+  // On the server and while hydrating the dashboard starts from the standard data (so the HTML matches);
+  // the saved state is picked up as soon as the page is running in the browser.
+  const ready = useHydrated();
+  const [loaded, setLoaded] = useState(ready);
+  const [saved] = useState(() => (ready ? loadSaved(store) : null));
   const [ds, setDs] = useState<Dataset>(() => (!cloud && saved?.ds) || INITIAL);
   const [mult, setMult] = useState(saved?.mult ?? 1);
   const [overrides, setOverrides] = useState<Record<string, number>>(saved?.overrides ?? {});
@@ -70,6 +73,19 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const [log, setLog] = useState<LogEntry[]>(saved?.log ?? []);
   const [prevented, setPrevented] = useState<Prevented>(saved?.prevented ?? NO_PREVENTED);
   const [facilityChoice, setFacilityView] = useState(saved?.facilityView ?? ""); // "" = network manager view
+  if (ready && !loaded) {
+    setLoaded(true);
+    const s = loadSaved(store);
+    if (s) {
+      if (!cloud && s.ds) setDs(s.ds);
+      if (s.mult !== undefined) setMult(s.mult);
+      if (s.overrides) setOverrides(s.overrides);
+      if (s.rejected) setRejected(s.rejected);
+      if (s.log) setLog(s.log);
+      if (s.prevented) setPrevented(s.prevented);
+      if (s.facilityView !== undefined) setFacilityView(s.facilityView);
+    }
+  }
   const facilityView = isPharmacist ? (cloud?.profile.facility_id ?? "") : facilityChoice;
 
   // ── what is on screen ──
@@ -92,41 +108,16 @@ function Dashboard({ cloud }: { cloud: CloudUser | null }) {
   const undo = useUndoStack<Snapshot>(sync.remoteRev);
 
   useEffect(() => {
+    if (!loaded) return; // do not overwrite what is saved with the standard data before it has been read
     saveState(store, { ds: cloud ? undefined : ds, mult, overrides, rejected, log, prevented, facilityView: facilityChoice });
-  }, [store, cloud, ds, mult, overrides, rejected, log, prevented, facilityChoice]);
+  }, [loaded, store, cloud, ds, mult, overrides, rejected, log, prevented, facilityChoice]);
 
-  // ── analysis ──
-  const deferredMult = useDeferredValue(mult);
-  // The first screen uses the fast pass (stock, risk, transfers); the probability simulation joins right after it is painted.
-  const [detailed, setDetailed] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setDetailed(true), 50);
-    return () => clearTimeout(t);
-  }, []);
-  const a = useMemo(
-    () => analyse(ds, { demandMultiplier: deferredMult, overrides, monteCarlo: detailed, comparePlanners: true }),
-    [ds, deferredMult, overrides, detailed],
+  const { a, F, M, st, transfers, runs, view, procurement, inTransit, priorities, whatIfLabel, detailed } = useAnalysis(
+    ds,
+    mult,
+    overrides,
+    rejected,
   );
-  const F = useMemo(() => Object.fromEntries(ds.facilities.map((f) => [f.id, f])), [ds]);
-  const M = useMemo(() => Object.fromEntries(ds.medicines.map((m) => [m.id, m])), [ds]);
-  const st = useMemo(() => Object.fromEntries(a.status.map((s) => [`${s.facilityId}:${s.medicineId}`, s])), [a]);
-  const transfers = useMemo(() => a.transfers.filter((t) => !rejected.includes(transferKey(t))), [a, rejected]);
-  const runs = useMemo(() => planDeliveryRuns(ds, transfers), [ds, transfers]);
-  const view: Analysis = useMemo(() => ({ ...a, transfers, runs }), [a, transfers, runs]);
-  const procurement = a.procurement;
-  const inTransit = ds.batches.filter((b) => b.availableFrom && b.availableFrom > ds.today);
-  const priorities = a.status
-    .filter((s) => s.risk === "critical" || s.risk === "high")
-    .sort((x, y) => (y.pStockout7 ?? 0) - (x.pStockout7 ?? 0) || x.daysOfStock - y.daysOfStock);
-  const whatIfLabel = [
-    mult !== 1 ? `all demand ×${mult.toFixed(1)}` : "",
-    ...Object.entries(overrides).map(([key, factor]) => {
-      const [f, m] = key.split(":");
-      return `${m === "*" ? "all medicines" : M[m]?.name.split(" ")[0]}${f === "*" ? "" : ` at ${F[f]?.name.split(" ")[0]}`} ×${factor}`;
-    }),
-  ]
-    .filter(Boolean)
-    .join(", ");
 
   const alerts = useAlerts({
     a,
