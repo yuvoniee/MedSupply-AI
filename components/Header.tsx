@@ -132,7 +132,7 @@ export default function Header(p: Props) {
       {p.whatIfLabel && (
         <div role="status" className="border-t border-red-100 bg-red-50 px-6 py-1.5 text-center text-xs text-red-700">
           What-if scenario active: {p.whatIfLabel}{" "}
-          <button onClick={p.onClearWhatIf} className="ml-2 underline">
+          <button onClick={p.onClearWhatIf} className="-my-1 ml-1 px-2 py-2 underline">
             clear
           </button>
         </div>
@@ -140,7 +140,7 @@ export default function Header(p: Props) {
       {sync.notice && (
         <div role="alert" className="border-t border-amber-200 bg-amber-50 px-6 py-1.5 text-center text-xs text-amber-900">
           {sync.notice}{" "}
-          <button onClick={sync.clearNotice} className="ml-2 underline">
+          <button onClick={sync.clearNotice} className="-my-1 ml-1 px-2 py-2 underline">
             dismiss
           </button>
         </div>

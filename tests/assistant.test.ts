@@ -70,6 +70,19 @@ describe("offline assistant", () => {
     expect(r.tools).toContain("explain_risk");
   });
 
+  test('"approve T001" asks the person to confirm instead of showing the network overview', () => {
+    const a = world();
+    const id = a.w.analysis.transfers[0].id;
+    const r = offlineAnswer(`Approve ${id}`, a.w);
+    expect(r.tools).toEqual(["approve_transfer"]);
+    expect(a.calls.approvals).toEqual([id]);
+    expect(offlineAnswer("approve T999", a.w).text).toMatch(/No open transfer T999/);
+  });
+
+  test("a question it cannot answer says what it can do", () => {
+    expect(ask("what is the weather").text).toMatch(/I can answer questions about/);
+  });
+
   test("a surge question runs a what-if and a reset clears it", () => {
     const a = world();
     expect(offlineAnswer("what if flu cases double", a.w).tools).toContain("run_what_if");

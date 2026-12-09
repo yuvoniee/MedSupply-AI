@@ -58,6 +58,19 @@ export function offlineAnswer(question: string, w: AgentWorld): { tools: string[
       text: `${r.medicine} at ${r.facility}: ${r.onHand} on hand, using about ${r.usePerDay}/day → ${r.daysOfStock} days left (${r.risk}). Chance of running out within 7 days: ${r.chanceOfStockoutWithin7Days}. Demand trend ${r.demandTrendPerWeek} per week; supplier lead time ${r.supplierLeadTimeDays} days.\n\nWhat to do:\n${list([...ts, ...(po ? [`Order ${po.quantity} units by ${po.orderBy} (${po.cost})`] : [])], "• Nothing needed right now")}`,
     };
   }
+  const approving = /\bapprove\b/.test(q) && q.match(/\bt\d+\b/);
+  if (approving) {
+    const r = executeTool("approve_transfer", { transfer_id: approving[0].toUpperCase() }, w) as R;
+    if (r.error)
+      return {
+        tools: ["approve_transfer"],
+        text: `${r.error}. Open transfers: ${(r.open as string[] | undefined)?.join(", ") || "none"}.`,
+      };
+    return {
+      tools: ["approve_transfer"],
+      text: `A confirmation card for ${approving[0].toUpperCase()} is on screen. Review it and click Approve: nothing has moved yet, and I cannot approve a transfer myself.`,
+    };
+  }
   if (/transfer|move|send/.test(q)) {
     const r = executeTool("list_transfers", { facility: fac?.name, medicine: med?.name }, w) as { transfers: R[] };
     return {
@@ -92,6 +105,8 @@ export function offlineAnswer(question: string, w: AgentWorld): { tools: string[
   const r = executeTool("get_network_overview", {}, w) as R;
   return {
     tools: ["get_network_overview"],
-    text: `Today (${r.today}):\n\nCould run out within 7 days:\n${list(r.criticalRisks as string[], "• none")}\n\nRunning out before a new order could arrive:\n${list(r.highRisks as string[], "• none")}\n\n${r.openTransfers} transfers and ${r.purchaseOrdersDue} purchase orders are ready in their tabs.`,
+    text: `I can answer questions about stock, risks, transfers, orders, outbreaks and what-if scenarios. Here is where things stand.
+
+Today (${r.today}):\n\nCould run out within 7 days:\n${list(r.criticalRisks as string[], "• none")}\n\nRunning out before a new order could arrive:\n${list(r.highRisks as string[], "• none")}\n\n${r.openTransfers} transfers and ${r.purchaseOrdersDue} purchase orders are ready in their tabs.`,
   };
 }

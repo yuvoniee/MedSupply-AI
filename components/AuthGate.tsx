@@ -113,7 +113,7 @@ function DemoBar() {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-blue-600 px-4 py-1.5 text-center text-sm text-white">
       <span>Demo mode: a simulated network, saved only in this browser.</span>
-      <button onClick={exitDemo} className="font-medium underline underline-offset-2 hover:no-underline">
+      <button onClick={exitDemo} className="-my-1 px-2 py-2 font-medium underline underline-offset-2 hover:no-underline">
         Sign in instead
       </button>
     </div>
