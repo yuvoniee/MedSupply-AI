@@ -1,8 +1,20 @@
+<p align="center"><img src="docs/banner.svg" alt="MedSupply AI: stop medicine stock-outs before they happen" width="100%"></p>
+
 # MedSupply AI
 
 **Predict medicine shortages before they happen, rescue stock before it expires, and move it to where patients need it, with a person approving every move.**
 
 MedSupply AI is a supply-intelligence platform for a network of healthcare facilities. It forecasts demand for every medicine at every site, turns that into stock-out *probabilities*, plans transfers and purchases across the whole network, explains each decision in plain English, and measures its own impact against business as usual.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) **Dashboard**: risk across every clinic, most urgent first | ![Focus view](docs/screenshots/focus.png) **Focus view**: only what needs a decision today |
+| ![Transfers, dark mode](docs/screenshots/transfers-dark.png) **Transfers** (dark mode): surplus moved before it expires | ![Forecast accuracy](docs/screenshots/accuracy.png) **Forecast accuracy**, tested on real sales data |
+| ![Ask AI](docs/screenshots/assistant.png) **Ask AI**: what-if questions, works without a key | ![Welcome](docs/screenshots/welcome.png) **Welcome**: a 30-second tour for first-time users |
+
+<p align="center"><img src="docs/screenshots/pharmacist-hindi.png" alt="Pharmacist view in Hindi on a phone" width="300"><br><b>Pharmacist view on a phone, in Hindi</b></p>
 
 ## Run it (2 minutes, no accounts or keys needed)
 
