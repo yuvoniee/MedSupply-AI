@@ -73,7 +73,7 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
   if (!me.approved)
     return (
       <Card title="Waiting for approval">
-        <p className="text-sm text-slate-600">
+        <p className="text-base leading-relaxed text-slate-600">
           Signed in as <b>{me.email}</b>. A district manager needs to approve your account and assign you to a facility. This page updates
           by itself once they do.
         </p>
