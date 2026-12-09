@@ -57,6 +57,24 @@ With Supabase configured, MedSupply AI becomes a shared system. It has sign-in, 
 
 **Full architecture, tech stack, security model and scaling plan:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
+## The brief's example, on this app's data
+
+The brief describes Facility A running out of a medicine in four days, Facility B holding more than it can use before expiry, and a transfer proposal for authorised personnel. The demo network contains exactly that case (Amoxicillin 500mg):
+
+| | Facility A: City General Hospital | Facility B: Northside Medical Centre |
+|---|---|---|
+| Stock | 85 units | 1,168 units |
+| Days of stock | **3 days: critical** | 59 days |
+| Expiring unused | none | **284 units will expire** |
+
+1. **Predict:** City General is flagged *critical* with a near-100 % chance of running out this week.
+2. **Find surplus:** Northside's extra stock would partly expire before it is used.
+3. **Check constraints:** the planner picks the batch that expires soonest, checks the donor keeps its own safety stock, the distance (10.1 km), the transit time (1 day) and that no cold chain is needed.
+4. **Propose:** transfer **T001**, 359 units, lifts City General from 3 to 21 days of cover and saves 284 units from expiring (about ₹2,572).
+5. **Authorise:** nothing moves until an authorised person approves it; a printable transfer order and a log entry follow.
+
+Open it yourself: press **Try the demo**, then click the red Amoxicillin cell for City General.
+
 ## What it does
 
 | Brief | How MedSupply AI does it |
@@ -99,7 +117,10 @@ Forecast error (WAPE) on 4 unseen weeks: **19.6 %** vs **25.7 %** for a naive "s
 
 ```
 lib/forecast.ts   4 forecasting models + honest two-stage back-test
-lib/engine.ts     FEFO stock simulation with arrivals, Monte Carlo, LP optimiser, procurement
+lib/engine.ts     runs the whole analysis: status, risk, summary
+lib/simulation.ts FEFO stock simulation with arrivals and Monte Carlo
+lib/planner.ts    transfer planning (LP optimiser and greedy) and procurement
+lib/rules.ts      the calibrated numbers and the risk rule
 lib/routes.ts     delivery-run grouping (vehicle capacity, nearest-neighbour)
 lib/outbreak.ts   early-warning detector
 lib/impact.ts     counterfactual 30-day comparison
