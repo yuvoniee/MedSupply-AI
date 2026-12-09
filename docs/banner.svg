@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="MedSupply AI: predict medicine stock-outs before they happen">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f3d3a"/>
+      <stop offset="0.55" stop-color="#17635c"/>
+      <stop offset="1" stop-color="#2a958a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.82" cy="0.3" r="0.55">
+      <stop offset="0" stop-color="#a9e3d9" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#a9e3d9" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#45b0a3"/>
+      <stop offset="1" stop-color="#19625c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="420" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="420" rx="24" fill="url(#grid)"/>
+  <rect width="1280" height="420" rx="24" fill="url(#glow)"/>
+
+  <!-- network motif: facilities and delivery routes -->
+  <g opacity="0.9">
+    <g stroke="#d4f1ec" stroke-opacity="0.55" stroke-width="2.5" stroke-dasharray="7 7" fill="none">
+      <path d="M930 110 L1050 220"/>
+      <path d="M1050 220 L1180 150"/>
+      <path d="M1050 220 L990 320"/>
+      <path d="M1180 150 L1160 300"/>
+    </g>
+    <circle cx="930" cy="110" r="13" fill="#ffffff" fill-opacity="0.92"/>
+    <circle cx="1050" cy="220" r="18" fill="#e5484d"/>
+    <circle cx="1050" cy="220" r="30" fill="none" stroke="#ffb4b6" stroke-width="2.5" stroke-opacity="0.8"/>
+    <circle cx="1180" cy="150" r="13" fill="#ffffff" fill-opacity="0.92"/>
+    <circle cx="990" cy="320" r="13" fill="#e9a23b"/>
+    <circle cx="1160" cy="300" r="13" fill="#ffffff" fill-opacity="0.92"/>
+  </g>
+
+  <!-- logo -->
+  <rect x="72" y="70" width="76" height="76" rx="20" fill="url(#logo)" stroke="#ffffff" stroke-opacity="0.25"/>
+  <g transform="translate(86 84) scale(2)" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+    <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>
+  </g>
+
+  <text x="170" y="126" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="56" font-weight="700" fill="#ffffff" letter-spacing="-1.5">MedSupply AI</text>
+
+  <text x="72" y="214" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="34" font-weight="600" fill="#ffffff" letter-spacing="-0.6">Stop medicine stock-outs before they happen.</text>
+  <text x="72" y="256" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="21" fill="#d4f1ec">Forecasts demand at every clinic, moves surplus before it expires,</text>
+  <text x="72" y="284" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="21" fill="#d4f1ec">and alerts staff in English and Hindi, with a person approving every move.</text>
+
+  <!-- result chips -->
+  <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+    <rect x="72" y="320" width="236" height="50" rx="25" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.3"/>
+    <text x="96" y="352" font-size="19" fill="#ffffff"><tspan font-weight="700">17%</tspan> lower forecast error</text>
+    <rect x="322" y="320" width="276" height="50" rx="25" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.3"/>
+    <text x="346" y="352" font-size="19" fill="#ffffff"><tspan font-weight="700">23%</tspan> fewer stock-out days</text>
+    <rect x="612" y="320" width="306" height="50" rx="25" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.3"/>
+    <text x="636" y="352" font-size="19" fill="#ffffff">on <tspan font-weight="700">2,106 days</tspan> of real sales</text>
+  </g>
+</svg>
