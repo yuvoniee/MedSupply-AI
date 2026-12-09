@@ -12,3 +12,7 @@ pilot/data/
 
 # local tool settings
 .claude/
+
+.vercel
+.env*
+!.env.example
