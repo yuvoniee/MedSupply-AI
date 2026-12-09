@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase, type Profile } from "@/lib/cloud/client.ts";
+import { cloudConfigured, demoMode, enterDemo, exitDemo, supabase, type Profile } from "@/lib/cloud/client.ts";
+import { PlayCircle } from "lucide-react";
 
 export interface CloudUser { profile: Profile; signOut: () => void }
 
@@ -12,6 +13,8 @@ export interface CloudUser { profile: Profile; signOut: () => void }
 export default function AuthGate({ children }: { children: (user: CloudUser | null) => ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [mounted, setMounted] = useState(false); // demo choice lives in this browser: match the server's first render
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -39,7 +42,10 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
     return () => { stop = true; clearInterval(t); };
   }, [userId]);
 
-  if (!supabase) return <>{children(null)}</>;
+  if (!supabase) {
+    if (cloudConfigured && !mounted) return <Splash text="Connecting…" />;
+    return <>{demoMode && <DemoBar />}{children(null)}</>;
+  }
   if (session === undefined) return <Splash text="Connecting…" />;
   if (!session) return <SignIn />;
   if (!profile) return <Splash text="Loading your profile…" />;
@@ -57,6 +63,15 @@ export default function AuthGate({ children }: { children: (user: CloudUser | nu
     </Card>
   );
   return <>{children({ profile, signOut })}</>;
+}
+
+function DemoBar() {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-blue-600 px-4 py-1.5 text-center text-sm text-white">
+      <span>Demo mode: a simulated network, saved only in this browser.</span>
+      <button onClick={exitDemo} className="font-medium underline underline-offset-2 hover:no-underline">Sign in instead</button>
+    </div>
+  );
 }
 
 function Splash({ text }: { text: string }) {
@@ -103,6 +118,10 @@ function SignIn() {
         {mode === "in" ? "New here? " : "Already have an account? "}
         <button onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }} className="text-blue-600 hover:underline">{mode === "in" ? "Create an account" : "Sign in"}</button>
       </p>
+      <div className="mt-5 border-t border-slate-200 pt-4">
+        <button onClick={enterDemo} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><PlayCircle size={16} /> Try the demo, no account needed</button>
+        <p className="mt-2 text-center text-xs text-slate-500">Opens the full dashboard on a simulated 6-clinic network. Nothing is shared or saved online.</p>
+      </div>
       {mode === "up" && <p className="mt-2 text-center text-xs text-slate-400">The first account becomes the district manager. Everyone else waits for the manager's approval.</p>}
     </Card>
   );

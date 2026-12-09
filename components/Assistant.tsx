@@ -72,12 +72,14 @@ export default function Assistant({ getWorld, onClose, initialPrompt }: { getWor
         convo = [...convo, { role: "user", parts: responses }];
       }
     } catch (e) {
-      if (/GEMINI_API_KEY/.test((e as Error).message)) {
-        // no AI key configured: answer from the engine directly
+      {
+        // AI unavailable (no key, demo without sign-in, free quota used up, offline): answer from the engine directly
+        const m = (e as Error).message;
+        const why = /GEMINI_API_KEY/.test(m) ? "No AI key set" : /sign in/i.test(m) ? "Demo mode" : /limit|quota|429|too many/i.test(m) ? "AI limit reached" : "AI unavailable";
         const r = offlineAnswer(text, getWorld());
-        setBubbles((b) => [...b, { role: "tool", text: "No AI key set: answering from the forecasting engine" }, ...r.tools.map((t) => ({ role: "tool" as const, text: TOOL_LABEL[t] ?? t })), { role: "assistant", text: r.text }]);
+        setBubbles((b) => [...b, { role: "tool", text: `${why}: answering from the forecasting engine` },...r.tools.map((t) => ({ role: "tool" as const, text: TOOL_LABEL[t] ?? t })), { role: "assistant", text: r.text }]);
         convo = contents; // keep the AI conversation clean
-      } else setBubbles((b) => [...b, { role: "error", text: (e as Error).message }]);
+      }
     } finally {
       setContents(convo);
       setBusy(false);

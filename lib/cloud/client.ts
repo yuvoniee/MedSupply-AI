@@ -7,7 +7,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase: SupabaseClient | null = url && key ? createClient(url, key, { global: { fetch: (...a: Parameters<typeof fetch>) => fetch(...a) } }) : null; // resolve fetch per call (lets the app detect and survive going offline)
+/** "Try the demo" on the sign-in screen: this browser runs the offline demo even though the cloud is configured. */
+const DEMO_KEY = "medsupply-demo";
+const readDemo = () => { try { return typeof window !== "undefined" && localStorage.getItem(DEMO_KEY) === "1"; } catch { return false; } };
+export const cloudConfigured = !!(url && key);
+export const demoMode = cloudConfigured && readDemo();
+export function enterDemo() { try { localStorage.setItem(DEMO_KEY, "1"); } catch {} location.href = "/"; }
+export function exitDemo() { try { localStorage.removeItem(DEMO_KEY); } catch {} location.href = "/"; }
+
+export const supabase: SupabaseClient | null = url && key && !demoMode ? createClient(url, key, { global: { fetch: (...a: Parameters<typeof fetch>) => fetch(...a) } }) : null; // resolve fetch per call (lets the app detect and survive going offline)
 export const cloudEnabled = !!supabase;
 
 export interface Profile {

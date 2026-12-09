@@ -4,6 +4,8 @@
 
 **Predict medicine shortages before they happen, rescue stock before it expires, and move it to where patients need it, with a person approving every move.**
 
+**Live demo: https://medsupply-ai-nine.vercel.app** → press **Try the demo, no account needed**.
+
 MedSupply AI is a supply-intelligence platform for a network of healthcare facilities. It forecasts demand for every medicine at every site, turns that into stock-out *probabilities*, plans transfers and purchases across the whole network, explains each decision in plain English, and measures its own impact against business as usual.
 
 ## Screenshots
