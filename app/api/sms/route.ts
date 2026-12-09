@@ -10,7 +10,8 @@ export const runtime = "nodejs";
  * • claim_alert() lets exactly one caller send a given alert, so several open
  *   dashboards never send duplicates.
  * • Recipients' phone numbers are read with the server-only key and never sent to a browser.
- * • Provider: Twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM).
+ * • Provider: Twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM). If TWILIO_FROM
+ *   starts with "whatsapp:" the same alerts go by WhatsApp (e.g. the Twilio sandbox).
  */
 export async function POST(req: Request) {
   const denied = await guard(req);
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
       method: "POST",
       headers: { Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: p.phone, From: from, Body: body }),
+      body: new URLSearchParams({ To: from.startsWith("whatsapp:") ? `whatsapp:${p.phone}` : p.phone, From: from, Body: body }),
     }).catch((e: Error) => ({ ok: false, json: async () => ({ message: e.message }) }) as Response);
     const j = (await res.json().catch(() => ({}))) as { message?: string };
     results.push({ to: p.phone.replace(/\d(?=\d{3})/g, "•"), lang: p.lang, ok: res.ok, parts: smsParts(body), ...(res.ok ? {} : { error: j.message }) });

@@ -16,7 +16,8 @@ const need = (ok, msg) => { line(ok, msg); if (!ok) ready = false; };
 
 need(env("TWILIO_ACCOUNT_SID") && /^AC[0-9a-f]{32}$/i.test(process.env.TWILIO_ACCOUNT_SID), "TWILIO_ACCOUNT_SID set (starts with AC, 34 characters)");
 need(env("TWILIO_AUTH_TOKEN") && process.env.TWILIO_AUTH_TOKEN.length >= 32, "TWILIO_AUTH_TOKEN set");
-need(env("TWILIO_FROM") && /^\+\d{8,15}$/.test(process.env.TWILIO_FROM), "TWILIO_FROM set (your Twilio number, e.g. +12025550123)");
+need(env("TWILIO_FROM") && /^(whatsapp:)?\+\d{8,15}$/.test(process.env.TWILIO_FROM), "TWILIO_FROM set (your Twilio number, or whatsapp:+14155238886 for the WhatsApp sandbox)");
+const wa = (n) => (process.env.TWILIO_FROM?.startsWith("whatsapp:") ? `whatsapp:${n}` : n);
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (url && key) {
   const { error } = await createClient(url, key, { auth: { persistSession: false } }).rpc("alert_recipients", { p_facility: null });
@@ -33,8 +34,8 @@ const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKE
 const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
   method: "POST",
   headers: { Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
-  body: new URLSearchParams({ To: to, From: process.env.TWILIO_FROM, Body: "[TEST] " + body }),
+  body: new URLSearchParams({ To: wa(to), From: process.env.TWILIO_FROM, Body: "[TEST] " + body }),
 });
 const j = await res.json().catch(() => ({}));
 if (res.ok) console.log(`\n✓ Sent (${j.status}). Check the phone ending ${to.slice(-3)}.`);
-else console.log(`\n✗ Twilio refused: ${j.message ?? res.status}${j.code === 21608 ? "\n  Trial accounts can only text numbers you verified in the Twilio console." : ""}`);
+else console.log(`\n✗ Twilio refused: ${j.message ?? res.status}${j.code === 21608 ? "\n  Trial accounts can only text numbers you verified in the Twilio console." : ""}${[63015, 63016, 63007].includes(j.code) ? "\n  WhatsApp sandbox: send the join code from this phone's WhatsApp to the sandbox number first." : ""}`);
