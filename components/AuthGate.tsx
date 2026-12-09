@@ -99,7 +99,7 @@ function SignIn() {
     e.preventDefault(); setBusy(true); setMsg(null);
     const r = mode === "in"
       ? await supabase!.auth.signInWithPassword({ email, password })
-      : await supabase!.auth.signUp({ email, password, options: { data: { full_name: name } } });
+      : await supabase!.auth.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: window.location.origin } });
     setBusy(false);
     if (r.error) setMsg({ ok: false, text: r.error.message });
     else if (mode === "up" && !r.data.session) setMsg({ ok: true, text: "Check your email to confirm your address, then sign in." });
